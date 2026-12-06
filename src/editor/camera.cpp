@@ -319,8 +319,7 @@ void editor_camera_update(EditorCamera& camera, const Input& input, f32 dt) {
     // orbiting/looking are disabled so the view stays on the XY plane.
     const bool orbit = !camera.twoD && !rightMouse && panModifier;
     const bool look = !camera.twoD && rightMouse;
-    const bool pan =
-        !rightMouse && !orbit && (middleMouse || (camera.twoD && panModifier));
+    const bool pan = !orbit && (middleMouse || (camera.twoD && (rightMouse || panModifier)));
 
     if (orbit) {
         if (input.dx != 0.0f || input.dy != 0.0f) {
@@ -402,12 +401,7 @@ void editor_camera_update(EditorCamera& camera, const Input& input, f32 dt) {
                 camera.orthoSize * std::pow(0.85f, input.wheel),
                 0.05f, 10000.0f);
             camera.focusing = false;
-        } else if (rightMouse) {
-            // Unity: scroll while holding RMB adjusts fly speed.
-            camera.flySpeed =
-                std::clamp(camera.flySpeed * std::pow(1.15f, input.wheel),
-                           0.1f, 200.0f);
-        } else if (orbit) {
+        } else if (orbit || rightMouse) {
             f32 distance =
                 std::max(glm::length(camera.position - camera.pivot), 0.05f);
             distance = std::clamp(distance * std::pow(0.85f, input.wheel),

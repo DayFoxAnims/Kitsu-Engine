@@ -6,6 +6,7 @@
 #include "core/types.h"
 #include "gfx/material.h"
 #include "editor/gizmo.h"
+#include "editor/camera.h"
 #include "editor/icon_cache.h"
 #include "platform/window.h"
 #include "runtime/build_settings.h"
@@ -215,14 +216,20 @@ struct EditorUI {
     bool snapRotation2D = true;
     f32 snapRotationDegrees2D = 15.0f;
 
-    // 2D-mode viewport filter: hides meshes and 3D-only editor gizmos so the
-    // user can focus on sprites and 2D content. Only available in 2D mode;
-    // it is forced off whenever the camera returns to 3D.
-    bool only2D = false;
+    // Grid rules for the world grid: visibility and cell size.
+    bool gridVisible = true;
+    f32 gridCellSize = 1.0f;
 
     // Editor-only frame that represents the game resolution over the 2D
     // viewport. It is never rendered in the Game view or exported runtime.
     bool showCanvasGuide = true;
+
+    // Viewport currently displayed in the editor: false = 3D, true = 2D.
+    bool viewport2D = false;
+
+    // Independent viewport camera for the 2D tab; the 3D tab renders through
+    // the editor camera owned by the runtime loop.
+    EditorCamera viewportCamera2D;
 
     // Viewport panel info, consumed by the renderer after the UI is built.
     f32 viewportWidth = 0.0f;

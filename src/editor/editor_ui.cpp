@@ -3896,36 +3896,6 @@ void draw_camera_component(Scene& scene) {
 
     bool orthographic = allOrthographic;
 
-
-
-    int projection = orthographic ? 1 : 0;
-
-    const char* projections[] = {"Perspective", "Orthographic"};
-
-    if (ImGui::Combo("Projection", &projection, projections, 2)) {
-
-        orthographic = projection == 1;
-
-        for (entt::entity entity : selection) {
-
-            if (CameraComponent* camera =
-
-                    registry.try_get<CameraComponent>(entity)) {
-
-                camera->orthographic = orthographic;
-
-            }
-
-        }
-
-    }
-
-    ImGui::SetItemTooltip("Perspective uses a field of view; Orthographic "
-
-                          "keeps objects the same size regardless of distance.");
-
-
-
     if (orthographic) {
 
         if (ImGui::DragFloat("Size", &orthoSize, 0.1f, 0.001f, 10000.0f,
@@ -7338,11 +7308,16 @@ constexpr int kToolButtonCount = 9;
 
 
 
-ImVec2 toolbar_panel_size() {
+ImVec2 toolbar_panel_size(const EditorCamera& camera) {
 
-    return ImVec2(kToolButtonSize * (f32)kToolButtonCount +
+    // The 3D toolbar only draws the transform tools plus snap (5 buttons);
+    // the 2D toolbar adds canvas anchors/pivot/extra/fill (9 buttons). Each
+    // viewport mode gets its own panel size so there is no leftover space.
+    const int toolCount = camera.twoD ? kToolButtonCount : 5;
 
-                      kToolButtonSpacing * (f32)(kToolButtonCount - 1) +
+    return ImVec2(kToolButtonSize * (f32)toolCount +
+
+                      kToolButtonSpacing * (f32)(toolCount - 1) +
 
                       kToolbarPadding * 2.0f,
 
@@ -8212,7 +8187,7 @@ void draw_viewport_toolbar(EditorUI& ui,
 
                            const ImVec2& imageMin) {
 
-    const ImVec2 panelSize = toolbar_panel_size();
+    const ImVec2 panelSize = toolbar_panel_size(camera);
 
     const ImVec2 panelMin(imageMin.x + kViewportMargin,
 
@@ -8447,70 +8422,6 @@ void draw_viewport_toolbar(EditorUI& ui,
         }
 
         ImGui::EndPopup();
-
-    }
-
-
-
-    // 2D edit mode toggle, grouped with the transform tools.
-
-    ImGui::SameLine(0.0f, kToolButtonSpacing);
-
-    ImGui::InvisibleButton("##tool_2d", ImVec2(kToolButtonSize, kToolButtonSize));
-
-    const bool twoDHovered = ImGui::IsItemHovered();
-
-    if (twoDHovered) {
-
-        ImGui::SetTooltip("Modo 2D (Alt+2)");
-
-    }
-
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
-
-        ui.view2DToggleRequest = true;
-
-    }
-
-    {
-
-        ImDrawList* toolbarDrawList = ImGui::GetWindowDrawList();
-
-        const ImVec2 min = ImGui::GetItemRectMin();
-
-        const ImVec2 max = ImGui::GetItemRectMax();
-
-        const ImU32 background =
-
-            camera.twoD ? IM_COL32(57, 110, 190, 240)
-
-                        : (twoDHovered ? IM_COL32(78, 84, 96, 230)
-
-                                       : IM_COL32(32, 35, 41, 205));
-
-        toolbarDrawList->AddRectFilled(min, max, background, 4.0f);
-
-        if (camera.twoD) {
-
-            toolbarDrawList->AddRect(min, max, IM_COL32(120, 176, 255, 255), 4.0f);
-
-        }
-
-        const char* label = "2D";
-
-        const ImVec2 textSize = ImGui::CalcTextSize(label);
-
-        toolbarDrawList->AddText(
-
-            ImVec2((min.x + max.x - textSize.x) * 0.5f,
-
-                   (min.y + max.y - textSize.y) * 0.5f),
-
-            camera.twoD || twoDHovered ? IM_COL32(255, 255, 255, 255)
-
-                                       : IM_COL32(214, 219, 228, 255),
-
-            label);
 
     }
 
@@ -9240,26 +9151,18 @@ void draw_canvas_guide(const EditorUI& ui,
 
 }
 
-void draw_viewport(EditorUI& ui,
-                   Scene& scene,
-                   unsigned int texture,
-                   const EditorCamera& camera) {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::Begin("Viewport",
-                 nullptr,
-                 ImGuiWindowFlags_NoScrollbar |
-                     ImGuiWindowFlags_NoScrollWithMouse);
-
-    // The 2D-only filter is meaningless outside 2D mode.
-    if (!camera.twoD) {
-        ui.only2D = false;
-    }
+static void render_viewport_frame(EditorUI& ui,
+                                  Scene& scene,
+                                  unsigned int texture,
+                                  EditorCamera camera) {
     const ImVec2 available = ImGui::GetContentRegionAvail();
     ui.viewportWidth = std::max(available.x, 0.0f);
     ui.viewportHeight = std::max(available.y, 0.0f);
     ui.viewportHovered = false;
 
     if (texture == 0 || ui.viewportWidth <= 0.0f || ui.viewportHeight <= 0.0f) {
+        ImGui::EndTabItem();
+        ImGui::EndTabBar();
         ImGui::End();
         ImGui::PopStyleVar();
         return;
@@ -9281,7 +9184,7 @@ void draw_viewport(EditorUI& ui,
         editor_camera_projection(camera, aspect) * editor_camera_view(camera);
 
     const ImVec2 panelMin(imageMin.x + kViewportMargin, imageMin.y + kViewportMargin);
-    const ImVec2 panelSize = toolbar_panel_size();
+    const ImVec2 panelSize = toolbar_panel_size(camera);
     const ImVec2 mousePosition = ImGui::GetIO().MousePos;
     const bool toolbarHovered = imageHovered && mousePosition.x >= panelMin.x &&
         mousePosition.x <= panelMin.x + panelSize.x &&
@@ -9311,16 +9214,18 @@ void draw_viewport(EditorUI& ui,
                                       toolbarHovered || sandbox,
                                       camera.twoD);
 
-    const bool only2DFilter = ui.only2D;
-
     draw_viewport_toolbar(ui, scene, camera, imageMin);
-    const bool compassHovered = view_gizmo_draw(ui,
-                                              camera,
-                                              viewportMin,
-                                              viewportSize,
-                                              imageHovered && !sandbox);
+    // The 2D viewport has no axis compass; navigation is free in 2D.
+    const bool compassHovered =
+        !camera.twoD
+            ? view_gizmo_draw(ui,
+                              camera,
+                              viewportMin,
+                              viewportSize,
+                              imageHovered && !sandbox)
+            : false;
 
-    if (ui.runtimeState != RuntimeState::Playing && !only2DFilter) {
+    if (ui.runtimeState != RuntimeState::Playing && !camera.twoD) {
         draw_light_gizmo_icons(ui, scene, viewProj, viewportMin, viewportSize);
     }
 
@@ -9336,7 +9241,7 @@ void draw_viewport(EditorUI& ui,
 
     if (selectedIsCamera || ui.previewCamera) {
         ImGui::SetCursorScreenPos(
-            ImVec2(imageMin.x + kViewportMargin, imageMin.y + kViewportMargin + toolbar_panel_size().y + 4.0f));
+            ImVec2(imageMin.x + kViewportMargin, imageMin.y + kViewportMargin + toolbar_panel_size(camera).y + 4.0f));
         ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(32, 35, 41, 205));
         ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(78, 84, 96, 230));
         ImGui::PushStyleColor(ImGuiCol_FrameBgActive, IM_COL32(57, 110, 190, 240));
@@ -9353,58 +9258,13 @@ void draw_viewport(EditorUI& ui,
         ui.previewCameraEntity = entt::null;
     }
 
-    // Bottom-left 2D controls toolbar. Appears at the lower-left of the
-    // viewport and holds 2D-specific options: Solo 2D filter and preview camera.
-    // It is only visible in 2D mode.
-
-    bool twoDControlsHovered = false;
-
-    if (camera.twoD) {
-        const f32 ctrlHeight = ImGui::GetFrameHeight() + 6.0f;
-        const ImVec2 pos(imageMin.x + kViewportMargin,
-                         imageMin.y + viewportSize.y - kViewportMargin - ctrlHeight);
-        ImGui::SetCursorScreenPos(pos);
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(32, 35, 41, 205));
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(32, 35, 41, 205));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(78, 84, 96, 230));
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, IM_COL32(57, 110, 190, 240));
-        ImGui::BeginGroup();
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 4.0f);
-
-        // Solo 2D checkbox
-        if (ImGui::Checkbox("##viewport_solo2d", &ui.only2D)) {
-            twoDControlsHovered = ImGui::IsItemHovered();
-            if (twoDControlsHovered) {
-                ImGui::SetTooltip("Oculta mallas y elementos 3D en el viewport");
-            }
-        }
-
-        ImGui::SameLine();
-
-        // Previsualizar checkbox
-        if (ImGui::Checkbox("##viewport_preview2d", &ui.previewCamera)) {
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("Alternar camara de previsualizacion");
-            }
-        }
-
-        ImGui::EndGroup();
-        ImGui::PopStyleColor(4);
-        twoDControlsHovered = true;
-    }
-
-    // "Solo 2D" state enforcement: returning to 3D always disables the filter.
-    if (!camera.twoD) {
-        ui.only2D = false;
-    }
-
     // Previsualizar state: disable if camera is not in 2D mode.
     if (!camera.twoD && ui.previewCamera) {
         ui.previewCamera = false;
     }
 
     const bool uiOverlayHovered =
-        toolbarHovered || twoDControlsHovered || compassHovered;
+        toolbarHovered || compassHovered;
 
     const ImGuiIO& io = ImGui::GetIO();
     const Vec2 mouse(io.MousePos.x, io.MousePos.y);
@@ -9427,7 +9287,7 @@ void draw_viewport(EditorUI& ui,
         if (click && !uiOverlayHovered && !gizmoUsed && !navigationModifier) {
             const Mat4 inverseViewProjection = glm::inverse(viewProj);
             const Ray ray = screen_ray(inverseViewProjection, mouse, viewportMin, viewportSize);
-            const entt::entity hit = pick_entity(scene, ray, only2DFilter);
+            const entt::entity hit = pick_entity(scene, ray, camera.twoD);
 
             if (hit == entt::null) {
                 if (!io.KeyShift) {
@@ -9442,7 +9302,38 @@ void draw_viewport(EditorUI& ui,
     }
 
     ui.viewportHovered = imageHovered && !uiOverlayHovered;
+}
 
+void draw_viewport(EditorUI& ui,
+                   Scene& scene,
+                   unsigned int texture,
+                   const EditorCamera& camera) {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::Begin("3D",
+                 nullptr,
+                 ImGuiWindowFlags_NoScrollbar |
+                     ImGuiWindowFlags_NoScrollWithMouse);
+
+    if (ImGui::BeginTabBar("##viewport_tabs")) {
+        if (ImGui::BeginTabItem("3D")) {
+            ui.viewport2D = false;
+            render_viewport_frame(ui, scene, texture, camera);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("2D")) {
+            EditorCamera& cam2D = ui.viewportCamera2D;
+            cam2D.twoD = true;
+            cam2D.orthographic = true;
+            cam2D.projectionBlend = 1.0f;
+            cam2D.transitioning = false;
+            cam2D.transitionTargetBlend = 1.0f;
+            cam2D.transitionElapsed = 0.0f;
+            ui.viewport2D = true;
+            render_viewport_frame(ui, scene, texture, cam2D);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
     ImGui::End();
     ImGui::PopStyleVar();
 }
@@ -9696,7 +9587,7 @@ void build_default_layout(ImGuiID dockspaceId, const ImVec2& size) {
 
     ImGui::DockBuilderDockWindow("Propiedades", right);
 
-    ImGui::DockBuilderDockWindow("Viewport", root);
+    ImGui::DockBuilderDockWindow("3D", root);
 
     ImGui::DockBuilderDockWindow("Juego", root); // misma zona que Viewport, como pestaña hermana
 
@@ -11319,8 +11210,6 @@ bool editor_ui_init(EditorUI& ui, const Window& window) {
 
     ui.snapRotationDegrees2D = 15.0f;
 
-    ui.only2D = false;
-
     ui.materialSelectedSlot = 0;
 
     ui.materialSaveAsRequest = false;
@@ -11560,26 +11449,6 @@ void editor_ui_draw(EditorUI& ui,
             }
 
             ImGui::Separator();
-
-            if (ImGui::MenuItem("Modo 2D", "Alt+2", camera.twoD)) {
-
-                ui.view2DToggleRequest = true;
-
-            }
-
-            ImGui::MenuItem("Solo 2D (ocultar 3D)",
-
-                            nullptr,
-
-                            &ui.only2D,
-
-                            camera.twoD);
-
-            if (!camera.twoD) {
-
-                ui.only2D = false;
-
-            }
 
             ImGui::MenuItem("Límites del canvas",
 

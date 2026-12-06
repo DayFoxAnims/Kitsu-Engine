@@ -498,6 +498,15 @@ int main(int, char**) {
 
     kitsu::EditorCamera camera;
     kitsu::editor_camera_init(camera);
+    // Default editor view: orthographic, straight from the front.
+    camera.orthographic = true;
+    camera.projectionBlend = 1.0f;
+    camera.orthoSize = 5.0f;
+    camera.twoD = false;
+    camera.position = kitsu::Vec3(0.0f, 0.0f, 10.0f);
+    camera.pivot = kitsu::Vec3(0.0f);
+    camera.yaw = 0.0f;
+    camera.pitch = 0.0f;
 
     // Set up EditorUI state (init was refactored; we do minimal setup here)
     kitsu::EditorUI ui;
@@ -978,7 +987,7 @@ int main(int, char**) {
                         if (!scriptSystemEditor.init(cfg)) {
                             kitsu::log::error("Editor: ScriptSystem no se pudo inicializar");
                             ui.runtimeState = kitsu::RuntimeState::Edit;
-                            ui.focusWindow = "Viewport";
+                            ui.focusWindow = "3D";
                         } else {
                             scriptSystemEditor.set_current_scene_path(currentScenePath.string());
                         }
@@ -1036,7 +1045,7 @@ int main(int, char**) {
             ui.canUndo = kitsu::scene_history_can_undo(sceneHistory);
             ui.canRedo = kitsu::scene_history_can_redo(sceneHistory);
 
-            ui.focusWindow = "Viewport";
+            ui.focusWindow = "3D";
             if (ui.runtimeState != kitsu::RuntimeState::Edit) {
                 ui.runtimeState = kitsu::RuntimeState::Edit;
                 kitsu::log::info("Runtime: Stop");
@@ -1049,13 +1058,16 @@ int main(int, char**) {
         }
         // projectSettingsRequested is consumed by editor_ui_draw to open the window.
 
-        if (camera.transitioning) {
+        // The viewport camera is per-tab: the 2D tab drives its own independent
+        // camera, the 3D tab drives the editor camera.
+        kitsu::EditorCamera& navCamera = ui.viewport2D ? ui.viewportCamera2D : camera;
+        if (navCamera.transitioning) {
             // Transitions own the camera and ignore input; keep animating even
             // when the pointer leaves the viewport (for example after using a
             // menu or the compass).
-            kitsu::editor_camera_update(camera, input, (kitsu::f32)dt);
+            kitsu::editor_camera_update(navCamera, input, (kitsu::f32)dt);
         } else if (canNavigate && !uiWantsKeyboard) {
-            kitsu::editor_camera_update(camera, input, (kitsu::f32)dt);
+            kitsu::editor_camera_update(navCamera, input, (kitsu::f32)dt);
         }
 
         // View change requests from the menu, toolbar or compass. They are
@@ -1063,18 +1075,22 @@ int main(int, char**) {
         // latest camera pose.
         if (ui.view2DToggleRequest) {
             ui.view2DToggleRequest = false;
-            kitsu::editor_camera_set_2d(camera, !camera.twoD);
-            if (!camera.twoD) {
-                ui.only2D = false;
-            }
+            ui.viewport2D = true;
+            kitsu::EditorCamera& cam2D = ui.viewportCamera2D;
+            cam2D.twoD = true;
+            cam2D.orthographic = true;
+            cam2D.projectionBlend = 1.0f;
+            cam2D.transitioning = false;
+            cam2D.transitionTargetBlend = 1.0f;
+            cam2D.transitionElapsed = 0.0f;
         }
         if (ui.viewOrthoToggleRequest) {
             ui.viewOrthoToggleRequest = false;
             kitsu::editor_camera_toggle_orthographic(camera);
         }
         if (ui.viewSnapRequest >= 0) {
-            if (!camera.twoD) {
-                kitsu::editor_camera_snap_to_axis(camera, ui.viewSnapRequest);
+            if (!navCamera.twoD) {
+                kitsu::editor_camera_snap_to_axis(navCamera, ui.viewSnapRequest);
             }
             ui.viewSnapRequest = -1;
         }
@@ -1093,10 +1109,14 @@ int main(int, char**) {
                 (kitsu::f32)viewportFramebuffer.width /
                 (kitsu::f32)viewportFramebuffer.height;
 
-            kitsu::Mat4 view = kitsu::editor_camera_view(camera);
+            // Viewport camera: the 2D tab renders through its own independent
+            // 2D camera, the 3D tab through the editor 3D camera.
+            kitsu::EditorCamera& viewportCamera =
+                ui.viewport2D ? ui.viewportCamera2D : camera;
+            kitsu::Mat4 view = kitsu::editor_camera_view(viewportCamera);
             kitsu::Mat4 projection =
-                kitsu::editor_camera_projection(camera, aspect);
-            kitsu::Vec3 cameraPos = camera.position;
+                kitsu::editor_camera_projection(viewportCamera, aspect);
+            kitsu::Vec3 cameraPos = viewportCamera.position;
 
             if (ui.previewCamera &&
                 scene.registry().valid(ui.previewCameraEntity) &&
@@ -1121,24 +1141,26 @@ int main(int, char**) {
 
             const bool grid2D =
                 !ui.previewCamera &&
-                std::abs(kitsu::editor_camera_forward(camera).z) > 0.999f;
-            kitsu::grid_draw(grid, viewProjection, inverseViewProjection,
-                             grid2D ? kitsu::Vec3(camera.pivot.x,
-                                                  camera.pivot.y,
-                                                  0.0f)
-                                    : cameraPos,
-                             grid2D ? 1 : 0,
-                             (grid2D && ui.snapEnabled2D)
-                                 ? ui.snapGridSize2D
-                                 : 1.0f,
-                             camera.orthoSize,
-                             viewportFramebuffer.width,
-                             viewportFramebuffer.height);
+                std::abs(kitsu::editor_camera_forward(viewportCamera).z) > 0.999f;
+            if (ui.gridVisible) {
+                kitsu::grid_draw(grid, viewProjection, inverseViewProjection,
+                                 grid2D ? kitsu::Vec3(viewportCamera.pivot.x,
+                                                      viewportCamera.pivot.y,
+                                                      0.0f)
+                                        : cameraPos,
+                                 grid2D ? 1 : 0,
+                                 (grid2D && ui.snapEnabled2D)
+                                     ? ui.snapGridSize2D
+                                     : ui.gridCellSize,
+                                 viewportCamera.orthoSize,
+                                 viewportFramebuffer.width,
+                                 viewportFramebuffer.height);
+            }
             kitsu::scene_renderer_draw(sceneRenderer, scene,
                                        viewProjection, cameraPos,
                                        ui.runtimeState != kitsu::RuntimeState::Playing,
                                        true,
-                                       ui.only2D);
+                                       ui.viewport2D);
             // Editor viewport only shows World Space canvases; screen-space
             // UI is reserved for the Game view and the exported runtime.
             kitsu::ui_renderer_draw(uiRenderer, scene, viewProjection,
