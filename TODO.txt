@@ -1,0 +1,59 @@
+KitsuEngine - TODO
+==================
+
+Luces
+-----
+- [x] Iluminación real para Point/Spot en shader.
+- [x] Múltiples luces (hasta 8) con acumulación de direccionales/puntuales/spots.
+- [x] Atenuación por rango para Point/Spot; intensidad/color afectando la contribución.
+- [x] Spot cone: inner/outer cutoff en shader.
+- [x] Gizmos/iconos de luz en viewport (sun/omni_light/lamp) con líneas y flechas por tipo.
+- [x] Sombras: depth maps para direccional (ortho), spot (perspectiva) y point (cubemap), PCF 3x3, bias/normal bias, fuerza, suavidad, resolución, near/far y distancia direccional. `receiveShadows` por malla y gizmos desactivados en runtime exportado.
+- [ ] Validación/editor: advertir si no hay luz direccional visible; exposición de ambiente/sky en escena o settings.
+
+Materiales
+----------
+- [x] Asset .kmat, MaterialComponent/slots, cache GPU, shaders, inspector, scripting, compatibilidad con baseColor.
+- [x] Resolución robusta de rutas/GUID al cargar y guardar materiales (incluye materiales legacy fuera de assets/).
+- [x] Materiales locales embebidos en la escena, con "Hacer local" y "Guardar como..." para promoverlos a .kmat.
+- [x] Export incluye la carpeta legacy materials/ cuando existe.
+- [x] Opciones avanzadas por material: culling (Back/Front/None), sombreado por vértice/píxel, blending (Alpha/Additive/Multiply/Premultiplied), depth test/write y render queue con separación opaco/cutout/transparente y orden back-to-front.
+- [x] Culling trasero por defecto en mallas y sprites, con `glFrontFace` por determinante para escalas negativas y normales a dos caras en `None`.
+- [ ] Sólo se renderiza el slot 0; falta multi-submesh real.
+- [ ] Thumbnails de material en el asset browser.
+- [ ] Transparent por píxel (OIT) para mallas que se intersecan; la ordenación actual es por objeto.
+
+Vistas de cámara
+----------------
+- [x] Proyección ortográfica en CameraComponent (Size/Near/Far), serialización, inspector, copy/paste, Lua, preview, vista Juego y runtime exportado.
+- [x] Cámara del editor ortográfica (Numpad 5) con pan/zoom adaptados y gizmos a escala correcta.
+- [x] Brújula de ejes clicable (menú Vista, Numpad 1/3/7 y Ctrl para lados opuestos) con transiciones suaves.
+- [x] Modo 2D (botón junto a las herramientas, Alt+2): vista XY frontal, navegación pan/zoom bloqueada, grid XY y gizmos restringidos a X/Y + rotación Z.
+- [ ] Vistas isométricas de esquina en la brújula.
+- [x] Snapping a grid/píxel en 2D (botón de imán, tamaño de celda y paso de rotación).
+
+2D
+--
+- [x] Componente SpriteRenderer: textura, tinte, tamaño, pivote, flip, filtro/wrap y sorting layer/order.
+- [x] Shader y pase de sprites transparente con alpha y orden por capas, compartido por editor, vista Juego y runtime exportado.
+- [x] Serialización, copy/paste, inspector, API Lua, picking y remapeo de rutas al mover/renombrar assets.
+- [x] Menú Crear > Objeto 2D > Sprite/Cámara 2D y arrastre de imágenes desde el asset browser al viewport.
+- [x] Snapping a grid/píxel en 2D y botón de imán.
+- [x] Filtro "Solo 2D" en modo 2D: oculta mallas, sombras, luces y gizmos 3D, y limita el picking a sprites. Se desactiva al volver a 3D.
+- [x] Gizmo de redimensionado 2D con la herramienta Seleccionar: 8 tiradores sobre el sprite (bordes y esquinas), conservando el borde opuesto.
+- [x] Opciones de anclaje, pivote y acciones 2D (voltear, restablecer rotación/escala) junto a la barra de herramientas.
+- [x] Botón de visibilidad (ojo / ojo cerrado) a la izquierda de cada fila de la jerarquía, con los iconos SVG existentes.
+- [x] Objeto vacío (solo Transform) usable en 2D y 3D: menús Crear, icono de ejes en el viewport y picking.
+- [ ] Animación 2D: asset de clips, Animator2D y previsualización.
+- [ ] Tilemap por capas con paleta y pintado en viewport.
+- [ ] Física 2D: Rigidbody2D y colliders (decidir Box2D vs implementación propia).
+
+Canvas / UI
+-----------
+- [x] Canvas + RectTransform + UIPanel con los tres modos (Screen Space Overlay, Screen Space Camera y World Space).
+- [x] Canvas scaler (Constant Pixel Size / Scale With Screen Size con match), sort order, pixel perfect, cámara objetivo y color de fondo.
+- [x] Pase de UI separado con blending alpha; el viewport del editor sólo muestra World Space y la vista Juego/runtime muestra los tres modos.
+- [x] Serialización, copy/paste, inspector, añadir/quitar componentes, menús Crear > UI y API Lua.
+- [x] Representación visual del canvas screen-space en el viewport 2D según la resolución del proyecto (mundo a 100 px/unidad), sin aparecer en la vista Juego ni en el runtime.
+- [ ] Texto UI (requiere una librería de fuentes tipo stb_truetype o FreeType).
+- [ ] Imágenes UI, botones, layouts automáticos y máscaras/scroll.

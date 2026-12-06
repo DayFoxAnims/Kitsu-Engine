@@ -1,0 +1,13 @@
+build/
+.cache/
+compile_commands.json
+*.o
+*.obj
+*.swp
+*~
+imgui.ini
+kitsu_layout.ini
+third_party/imgui/
+third_party/entt/
+.vscode/
+.idea/
