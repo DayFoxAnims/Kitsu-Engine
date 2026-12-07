@@ -28,12 +28,15 @@ void ui_renderer_reload(UIRenderer& renderer);
 // Draws UI. `sceneViewProj` is used for World Space canvases. When
 // `includeScreenSpace` is false (editor scene viewport) only World Space
 // canvases are rendered. `surfaceWidth/Height` are the target framebuffer
-// dimensions used to scale screen-space canvases.
+// dimensions used to scale screen-space canvases. `canvasPixelLayout` lays
+// every canvas out in canvas pixel space (fixed to the canvas) instead of in
+// world space, used by the editor 2D viewport.
 void ui_renderer_draw(UIRenderer& renderer,
                       const Scene& scene,
                       const Mat4& sceneViewProj,
                       int surfaceWidth,
                       int surfaceHeight,
-                      bool includeScreenSpace);
+                      bool includeScreenSpace,
+                      bool canvasPixelLayout = false);
 
 } // namespace kitsu

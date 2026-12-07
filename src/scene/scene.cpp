@@ -230,21 +230,26 @@ entt::entity Scene::create_ui_panel() {
         }
     }
 
+    // UI elements are only valid as children of a Canvas. When the user did
+    // not pick one, create a root canvas so the panel gets a canvas space to be
+    // relative to (overflow beyond the canvas bounds is allowed).
+    if (parent == entt::null) {
+        parent = create_canvas();
+    }
+
     const entt::entity entity = create_entity("UIPanel");
     registry_.emplace<RectTransform>(entity);
     auto& panel = registry_.emplace<UIPanel>(entity);
     panel.color = Vec4(0.16f, 0.17f, 0.20f, 1.0f);
 
-    if (parent != entt::null) {
-        set_parent_local(entity, parent);
-        if (const auto* canvasRect = registry_.try_get<RectTransform>(parent)) {
-            RectTransform& rect = registry_.get<RectTransform>(entity);
-            rect.anchorMin = Vec2(0.5f, 0.5f);
-            rect.anchorMax = Vec2(0.5f, 0.5f);
-            rect.anchoredPosition = Vec2(0.0f, 0.0f);
-            rect.sizeDelta = Vec2(400.0f, 240.0f);
-            (void)canvasRect;
-        }
+    set_parent_local(entity, parent);
+    if (const auto* canvasRect = registry_.try_get<RectTransform>(parent)) {
+        RectTransform& rect = registry_.get<RectTransform>(entity);
+        rect.anchorMin = Vec2(0.5f, 0.5f);
+        rect.anchorMax = Vec2(0.5f, 0.5f);
+        rect.anchoredPosition = Vec2(0.0f, 0.0f);
+        rect.sizeDelta = Vec2(400.0f, 240.0f);
+        (void)canvasRect;
     }
 
     select_only(entity);

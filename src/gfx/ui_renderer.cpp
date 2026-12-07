@@ -172,7 +172,8 @@ void ui_renderer_draw(UIRenderer& renderer,
                       const Mat4& sceneViewProj,
                       int surfaceWidth,
                       int surfaceHeight,
-                      bool includeScreenSpace) {
+                      bool includeScreenSpace,
+                      bool canvasPixelLayout) {
     if (!renderer.ready) return;
 
     const entt::registry& registry = scene.registry();
@@ -296,8 +297,16 @@ void ui_renderer_draw(UIRenderer& renderer,
         const Mat4 canvasWorld = world != nullptr ? world->matrix : Mat4(1.0f);
         const Mat4 base =
             canvasWorld * glm::scale(Mat4(1.0f), Vec3(kWorldUiScale));
-        draw_canvas_contents(item, sceneViewProj,
-                             item.canvas->referenceResolution, base, false);
+        // Editor 2D layout: world canvases are laid out in canvas pixel space
+        // so panels stay fixed to the canvas instead of following the camera.
+        const Vec2 canvasSize = canvasPixelLayout
+            ? canvas_logical_size(*item.canvas, surfaceWidth, surfaceHeight)
+            : item.canvas->referenceResolution;
+        const Mat4 viewProj = canvasPixelLayout
+            ? glm::ortho(0.0f, canvasSize.x, 0.0f, canvasSize.y, -1.0f, 1.0f)
+            : sceneViewProj;
+        const Mat4 canvasTransform = canvasPixelLayout ? Mat4(1.0f) : base;
+        draw_canvas_contents(item, viewProj, canvasSize, canvasTransform, canvasPixelLayout);
     }
 
     // --- Screen-space canvases: flat orthographic pass in canvas pixels.

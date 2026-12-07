@@ -1161,11 +1161,14 @@ int main(int, char**) {
                                        ui.runtimeState != kitsu::RuntimeState::Playing,
                                        true,
                                        ui.viewport2D);
-            // Editor viewport only shows World Space canvases; screen-space
-            // UI is reserved for the Game view and the exported runtime.
+            // Editor viewport: World Space canvases always; Screen Space and
+            // Overlay canvases only while the 2D tab is active, so the game UI
+            // panels are finally visible in the 2D viewport. In the 2D layout
+            // every canvas is positioned in canvas pixel space so panels stay
+            // fixed to the canvas instead of following the viewport camera.
             kitsu::ui_renderer_draw(uiRenderer, scene, viewProjection,
                                     viewportFramebuffer.width,
-                                    viewportFramebuffer.height, false);
+                                    viewportFramebuffer.height, ui.viewport2D, ui.viewport2D);
             kitsu::framebuffer_resolve(viewportFramebuffer);
         }
 
