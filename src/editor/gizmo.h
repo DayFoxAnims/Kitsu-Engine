@@ -46,6 +46,17 @@ struct Gizmo2DResize {
     Vec2 startPivot{0.5f};
 };
 
+// 2D resize/move drag for a UI widget (RectTransform). The rect is edited in
+// canvas space; handles resize, the body moves, both respect grid snapping.
+struct GizmoUIDrag {
+    bool active = false;
+    int handle = -1; // -1 = move body, 0..7 = resize handle
+    entt::entity target = entt::null;
+    RectTransform startRect;
+    Vec2 startParentSize{1.0f};
+    Vec2 startMouse{0.0f};
+};
+
 struct GizmoState {
     EditorTool tool = EditorTool::Move;
 
@@ -63,6 +74,10 @@ struct GizmoState {
     // Select-tool handles that resize 2D sprites. Only used in 2D mode.
     int hoverResizeHandle = -1;
     Gizmo2DResize resize2D;
+
+    // UI widget rect editing in the 2D viewport (-2 hover body is reported
+    // through hoverResizeHandle).
+    GizmoUIDrag dragUI;
 };
 
 // Draws the active gizmo and processes its mouse interaction. `viewportMin` and

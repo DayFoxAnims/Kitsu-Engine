@@ -55,6 +55,7 @@ struct EditorUI {
     bool createCameraRequested = false;
     bool createSpriteRequested = false;
     bool create2DCameraRequested = false;
+    int createUILayoutRequested = -1; // LayoutGroupType, -1 = none
     bool createLightDirRequested = false;
     bool createLightPointRequested = false;
     bool createLightSpotRequested = false;
@@ -226,6 +227,9 @@ struct EditorUI {
 
     // Viewport currently displayed in the editor: false = 3D, true = 2D.
     bool viewport2D = false;
+
+    // Floating 2D layout tools panel (bottom-right of the viewport).
+    bool layoutPanelCollapsed = false;
 
     // Independent viewport camera for the 2D tab; the 3D tab renders through
     // the editor camera owned by the runtime loop.

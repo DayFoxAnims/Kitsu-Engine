@@ -139,6 +139,27 @@ struct UIPanel {
     bool raycastTarget = true;
 };
 
+// Automatic child layout for UI containers (Godot-style). Children with a
+// RectTransform are placed by the container and their own anchors/position are
+// ignored while the parent owns a LayoutGroup.
+enum class LayoutGroupType : u8 {
+    HBox = 0,
+    VBox = 1,
+    Grid = 2,
+    Margin = 3,
+};
+
+struct LayoutGroup {
+    LayoutGroupType type = LayoutGroupType::VBox;
+    f32 padding = 0.0f;
+    f32 spacing = 4.0f;
+    Vec2 cellSize{64.0f, 64.0f}; // Grid only
+    int columns = 2;            // Grid only
+    // Cross-axis alignment of children: 0 = start, 0.5 = center, 1 = end.
+    Vec2 align{0.0f, 0.0f};
+    bool expandChildren = true; // children fill their slot
+};
+
 struct GuiComponent {
     // Reference to a texture path (project-relative) or empty for solid color.
     // If empty and tint.a > 0, renders a filled rect with the tint color.

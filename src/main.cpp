@@ -846,7 +846,8 @@ int main(int, char**) {
         {
             const bool interacting =
                 ui.runtimeState == kitsu::RuntimeState::Edit &&
-                (ui.gizmo.drag.active || ImGui::IsAnyItemActive());
+                (ui.gizmo.drag.active || ui.gizmo.dragUI.active ||
+                 ImGui::IsAnyItemActive());
             const bool gestureEnded = historyWasInteracting && !interacting;
             const bool shouldCheck =
                 ui.runtimeState == kitsu::RuntimeState::Edit &&
@@ -1163,9 +1164,9 @@ int main(int, char**) {
                                        ui.viewport2D);
             // Editor viewport: World Space canvases always; Screen Space and
             // Overlay canvases only while the 2D tab is active, so the game UI
-            // panels are finally visible in the 2D viewport. In the 2D layout
-            // every canvas is positioned in canvas pixel space so panels stay
-            // fixed to the canvas instead of following the viewport camera.
+            // panels are finally visible in the 2D viewport. In the 2D tab
+            // every canvas is anchored to its Canvas object transform, so the
+            // UI is local to the Canvas and does not follow the viewport camera.
             kitsu::ui_renderer_draw(uiRenderer, scene, viewProjection,
                                     viewportFramebuffer.width,
                                     viewportFramebuffer.height, ui.viewport2D, ui.viewport2D);

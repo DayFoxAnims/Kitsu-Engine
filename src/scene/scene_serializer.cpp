@@ -194,6 +194,17 @@ static void scene_build_json(const Scene& scene, json& j) {
                 {"raycastTarget", panel->raycastTarget},
             };
         }
+        if (const auto* group = reg.try_get<LayoutGroup>(entity)) {
+            e["layoutGroup"] = {
+                {"type", (int)group->type},
+                {"padding", group->padding},
+                {"spacing", group->spacing},
+                {"cellSize", json::array({group->cellSize.x, group->cellSize.y})},
+                {"columns", group->columns},
+                {"align", json::array({group->align.x, group->align.y})},
+                {"expandChildren", group->expandChildren},
+            };
+        }
         if (const auto* sc = reg.try_get<ScriptComponent>(entity)) {
             nlohmann::json ov = nlohmann::json::object();
             for (const auto& [k,v] : sc->overrides) {
@@ -505,6 +516,28 @@ bool scene_load_from_memory(Scene& scene,
             panel.color = vec4_from_json(p.value("color", json()), panel.color);
             panel.raycastTarget = p.value("raycastTarget", panel.raycastTarget);
             reg.emplace_or_replace<UIPanel>(entity, panel);
+        }
+
+        if (e.contains("layoutGroup")) {
+            const auto& g = e["layoutGroup"];
+            LayoutGroup group;
+            group.type = (LayoutGroupType)g.value("type", (int)group.type);
+            group.padding = g.value("padding", group.padding);
+            group.spacing = g.value("spacing", group.spacing);
+            if (g.contains("cellSize") && g["cellSize"].is_array() &&
+                g["cellSize"].size() >= 2) {
+                group.cellSize = Vec2(g["cellSize"][0].get<f32>(),
+                                      g["cellSize"][1].get<f32>());
+            }
+            group.columns = g.value("columns", group.columns);
+            if (g.contains("align") && g["align"].is_array() &&
+                g["align"].size() >= 2) {
+                group.align = Vec2(g["align"][0].get<f32>(),
+                                   g["align"][1].get<f32>());
+            }
+            group.expandChildren =
+                g.value("expandChildren", group.expandChildren);
+            reg.emplace_or_replace<LayoutGroup>(entity, group);
         }
 
         if (e.contains("script")) {

@@ -107,6 +107,7 @@ add_library(kitsu_runtime_core STATIC
     src/gfx/ui_renderer.cpp
     src/gfx/texture.cpp
     src/scene/scene.cpp
+    src/scene/ui_layout.cpp
     src/scene/scene_serializer.cpp
     src/editor/camera.cpp
     src/scripting/script_system.cpp

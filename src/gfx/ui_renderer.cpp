@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "platform/paths.h"
 #include "scene/scene.h"
+#include "scene/ui_layout.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -30,30 +31,6 @@ const u32 kQuadIndices[] = {0, 1, 2, 0, 2, 3};
 
 // World-space canvases use one canvas pixel = 0.01 world units (100 px/unit).
 constexpr f32 kWorldUiScale = 0.01f;
-
-struct Rect {
-    Vec2 min{0.0f};
-    Vec2 max{0.0f};
-
-    Vec2 size() const { return max - min; }
-    Vec2 center() const { return (min + max) * 0.5f; }
-};
-
-Rect rect_from_transform(const RectTransform& rect, const Vec2& canvasSize) {
-    const Vec2 anchorMin(rect.anchorMin.x * canvasSize.x,
-                         rect.anchorMin.y * canvasSize.y);
-    const Vec2 anchorMax(rect.anchorMax.x * canvasSize.x,
-                         rect.anchorMax.y * canvasSize.y);
-    const Vec2 anchorSize = anchorMax - anchorMin;
-    const Vec2 size = anchorSize + rect.sizeDelta;
-    const Vec2 pivotPos =
-        anchorMin + anchorSize * rect.pivot + rect.anchoredPosition;
-    const Vec2 bottomLeft = pivotPos - rect.pivot * size;
-    Rect out;
-    out.min = bottomLeft;
-    out.max = bottomLeft + size;
-    return out;
-}
 
 Vec2 canvas_logical_size(const CanvasComponent& canvas,
                          int surfaceWidth,
@@ -173,7 +150,7 @@ void ui_renderer_draw(UIRenderer& renderer,
                       int surfaceWidth,
                       int surfaceHeight,
                       bool includeScreenSpace,
-                      bool canvasPixelLayout) {
+                      bool editorCanvasSpace) {
     if (!renderer.ready) return;
 
     const entt::registry& registry = scene.registry();
@@ -263,6 +240,26 @@ void ui_renderer_draw(UIRenderer& renderer,
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
     };
 
+    // World-space quad for a UI widget: translated to its rect center, rotated
+    // around Z by the entity Transform when present, then scaled to its size.
+    const auto widget_model = [&](const Mat4& canvasTransform,
+                                  entt::entity entity,
+                                  const Vec2& center,
+                                  const Vec2& size) {
+        f32 angle = 0.0f;
+        if (const Transform* transform = registry.try_get<Transform>(entity)) {
+            const Quat& q = transform->rotation;
+            angle = 2.0f * std::atan2(q.z, q.w);
+        }
+        Mat4 model = canvasTransform *
+                     glm::translate(Mat4(1.0f), Vec3(center.x, center.y, 0.0f));
+        if (angle != 0.0f) {
+            model = glm::rotate(model, angle, Vec3(0.0f, 0.0f, 1.0f));
+        }
+        return glm::scale(model, Vec3(std::max(size.x, 0.0001f),
+                                      std::max(size.y, 0.0001f), 1.0f));
+    };
+
     const auto draw_canvas_contents = [&](const CanvasItem& item,
                                           const Mat4& viewProj,
                                           const Vec2& canvasSize,
@@ -277,9 +274,10 @@ void ui_renderer_draw(UIRenderer& renderer,
         for (const PanelItem& panelItem : panels) {
             if (panelItem.canvas != item.entity) continue;
             if (panelItem.panel->color.w <= 0.001f) continue;
-            const Rect rect = rect_from_transform(*panelItem.rect, canvasSize);
-            const Mat4 model = canvasTransform *
-                quad_model(rect.center(), rect.size());
+            const UIRect rect =
+                ui_resolve_rect(registry, panelItem.entity, canvasSize);
+            const Mat4 model = widget_model(canvasTransform, panelItem.entity,
+                                            rect.center(), rect.size());
             draw_quad(viewProj, model, panelItem.panel->color);
         }
         (void)screenSpace;
@@ -292,21 +290,17 @@ void ui_renderer_draw(UIRenderer& renderer,
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    const auto canvas_world_transform = [&](entt::entity entity) {
+        const WorldTransform* world = registry.try_get<WorldTransform>(entity);
+        return world != nullptr ? world->matrix : Mat4(1.0f);
+    };
+
     for (const CanvasItem& item : worldCanvases) {
-        const WorldTransform* world = registry.try_get<WorldTransform>(item.entity);
-        const Mat4 canvasWorld = world != nullptr ? world->matrix : Mat4(1.0f);
         const Mat4 base =
-            canvasWorld * glm::scale(Mat4(1.0f), Vec3(kWorldUiScale));
-        // Editor 2D layout: world canvases are laid out in canvas pixel space
-        // so panels stay fixed to the canvas instead of following the camera.
-        const Vec2 canvasSize = canvasPixelLayout
-            ? canvas_logical_size(*item.canvas, surfaceWidth, surfaceHeight)
-            : item.canvas->referenceResolution;
-        const Mat4 viewProj = canvasPixelLayout
-            ? glm::ortho(0.0f, canvasSize.x, 0.0f, canvasSize.y, -1.0f, 1.0f)
-            : sceneViewProj;
-        const Mat4 canvasTransform = canvasPixelLayout ? Mat4(1.0f) : base;
-        draw_canvas_contents(item, viewProj, canvasSize, canvasTransform, canvasPixelLayout);
+            canvas_world_transform(item.entity) *
+            glm::scale(Mat4(1.0f), Vec3(kWorldUiScale));
+        draw_canvas_contents(item, sceneViewProj,
+                             item.canvas->referenceResolution, base, false);
     }
 
     // --- Screen-space canvases: flat orthographic pass in canvas pixels.
@@ -314,6 +308,18 @@ void ui_renderer_draw(UIRenderer& renderer,
     glDepthMask(GL_FALSE);
 
     const auto draw_screen_canvas = [&](const CanvasItem& item) {
+        // Editor 2D viewport: anchor the canvas to its Canvas object transform
+        // in the world, so widgets are local to the Canvas and do not follow
+        // the viewport camera.
+        if (editorCanvasSpace) {
+            const Mat4 base =
+                canvas_world_transform(item.entity) *
+                glm::scale(Mat4(1.0f), Vec3(kWorldUiScale));
+            draw_canvas_contents(item, sceneViewProj,
+                                 item.canvas->referenceResolution, base,
+                                 false);
+            return;
+        }
         const Vec2 canvasSize = canvas_logical_size(
             *item.canvas, surfaceWidth, surfaceHeight);
         const Mat4 ortho = glm::ortho(0.0f, canvasSize.x, 0.0f, canvasSize.y,

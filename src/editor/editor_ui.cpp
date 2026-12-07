@@ -23,6 +23,7 @@
 #include "platform/paths.h"
 
 #include "scene/scene.h"
+#include "scene/ui_layout.h"
 
 #include "scripting/script_system.h"
 
@@ -1162,6 +1163,8 @@ std::vector<std::string> available_components(const Scene& scene) {
 
     bool allPanel = true;
 
+    bool allLayoutGroup = true;
+
 
 
     for (entt::entity entity : selection) {
@@ -1186,6 +1189,8 @@ std::vector<std::string> available_components(const Scene& scene) {
 
         allPanel = allPanel && registry.any_of<UIPanel>(entity);
 
+        allLayoutGroup = allLayoutGroup && registry.any_of<LayoutGroup>(entity);
+
     }
 
 
@@ -1199,6 +1204,8 @@ std::vector<std::string> available_components(const Scene& scene) {
     if (allRect) components.push_back("RectTransform");
 
     if (allPanel) components.push_back("UIPanel");
+
+    if (allLayoutGroup) components.push_back("LayoutGroup");
 
     if (allMesh) components.push_back("MeshRenderer");
 
@@ -4287,100 +4294,174 @@ void draw_canvas_component(Scene& scene) {
 
 
 void draw_rect_transform_component(Scene& scene) {
-
     const std::vector<entt::entity>& selection = scene.selection();
-
     entt::registry& registry = scene.registry();
 
-
-
+    entt::entity primaryEntity = entt::null;
     RectTransform* primary = nullptr;
-
     for (entt::entity entity : selection) {
-
         if (auto* rect = registry.try_get<RectTransform>(entity)) {
-
             primary = rect;
-
+            primaryEntity = entity;
             break;
-
         }
-
     }
-
     if (primary == nullptr) return;
 
-
+    // Space the widget is laid out in: its UI parent rect, or the Canvas.
+    const auto canvas_size_for = [&](entt::entity entity) {
+        const entt::entity canvas = ui_canvas(registry, entity);
+        if (canvas != entt::null) {
+            if (const CanvasComponent* c =
+                    registry.try_get<CanvasComponent>(canvas)) {
+                return c->referenceResolution;
+            }
+        }
+        return Vec2(1920.0f, 1080.0f);
+    };
+    const Vec2 canvasSize = canvas_size_for(primaryEntity);
+    const Vec2 parentSize = ui_parent_size(registry, primaryEntity, canvasSize);
+    const UIRect resolved = ui_resolve_rect(registry, primaryEntity, canvasSize);
 
     Vec2 anchorMin = primary->anchorMin;
-
     Vec2 anchorMax = primary->anchorMax;
-
     Vec2 pivot = primary->pivot;
-
     Vec2 anchoredPosition = primary->anchoredPosition;
-
     Vec2 sizeDelta = primary->sizeDelta;
 
+    const bool stretch = anchorMin.x != anchorMax.x || anchorMin.y != anchorMax.y;
+    UIOffsets offsets = ui_offsets_from_rect(*primary, parentSize);
 
+    bool anchorsChanged = false;
+    bool pivotChanged = false;
+    bool offsetsChanged = false;
+    bool posSizeChanged = false;
 
-    bool changed = false;
-
-    changed |= ImGui::DragFloat2("Anchor Min", &anchorMin.x, 0.001f, 0.0f, 1.0f);
-
-    changed |= ImGui::DragFloat2("Anchor Max", &anchorMax.x, 0.001f, 0.0f, 1.0f);
-
-    changed |= ImGui::DragFloat2("Pivot", &pivot.x, 0.005f, 0.0f, 1.0f);
-
-    changed |= ImGui::DragFloat2("Position", &anchoredPosition.x, 1.0f);
-
-    changed |= ImGui::DragFloat2("Size", &sizeDelta.x, 1.0f);
-
-    ImGui::TextDisabled("Coordenadas en píxeles del canvas.");
-
-
-
-    if (changed) {
-
-        anchorMin = glm::clamp(anchorMin, Vec2(0.0f), Vec2(1.0f));
-
-        anchorMax = glm::clamp(anchorMax, Vec2(0.0f), Vec2(1.0f));
-
-        pivot = glm::clamp(pivot, Vec2(0.0f), Vec2(1.0f));
-
-        for (entt::entity entity : selection) {
-
-            if (auto* rect = registry.try_get<RectTransform>(entity)) {
-
-                rect->anchorMin = anchorMin;
-
-                rect->anchorMax = anchorMax;
-
-                rect->pivot = pivot;
-
-                rect->anchoredPosition = anchoredPosition;
-
-                rect->sizeDelta = sizeDelta;
-
-            }
-
-        }
-
-        primary->anchorMin = anchorMin;
-
-        primary->anchorMax = anchorMax;
-
-        primary->pivot = pivot;
-
-        primary->anchoredPosition = anchoredPosition;
-
-        primary->sizeDelta = sizeDelta;
-
+    if (ImGui::TreeNodeEx("Anclas", ImGuiTreeNodeFlags_DefaultOpen)) {
+        anchorsChanged |=
+            ImGui::DragFloat2("Min", &anchorMin.x, 0.001f, 0.0f, 1.0f);
+        anchorsChanged |=
+            ImGui::DragFloat2("Max", &anchorMax.x, 0.001f, 0.0f, 1.0f);
+        pivotChanged |=
+            ImGui::DragFloat2("Pivote", &pivot.x, 0.005f, 0.0f, 1.0f);
+        ImGui::TreePop();
     }
 
+    if (stretch) {
+        ImGui::TextDisabled("Offsets (anclas estiradas)");
+        offsetsChanged |= ImGui::DragFloat("Izquierda", &offsets.left, 1.0f);
+        offsetsChanged |= ImGui::DragFloat("Abajo", &offsets.bottom, 1.0f);
+        offsetsChanged |= ImGui::DragFloat("Derecha", &offsets.right, 1.0f);
+        offsetsChanged |= ImGui::DragFloat("Arriba", &offsets.top, 1.0f);
+    } else {
+        ImGui::TextDisabled("Posicion relativa al pivote");
+        posSizeChanged |=
+            ImGui::DragFloat2("Posicion", &anchoredPosition.x, 1.0f);
+        posSizeChanged |= ImGui::DragFloat2("Tamano", &sizeDelta.x, 1.0f);
+    }
+
+    ImGui::TextDisabled("Rect: %.0f, %.0f  %.0f x %.0f px",
+                        resolved.min.x, resolved.min.y,
+                        resolved.size().x, resolved.size().y);
+    const entt::entity parentEntity = ui_parent(registry, primaryEntity);
+    if (parentEntity != entt::null && registry.valid(parentEntity)) {
+        if (const Name* parentName = registry.try_get<Name>(parentEntity)) {
+            ImGui::TextDisabled("Padre: %s", parentName->value.c_str());
+        }
+    }
+
+    if (ImGui::Button("Restablecer")) {
+        for (entt::entity entity : selection) {
+            if (RectTransform* rect = registry.try_get<RectTransform>(entity)) {
+                rect->anchorMin = Vec2(0.5f);
+                rect->anchorMax = Vec2(0.5f);
+                rect->pivot = Vec2(0.5f);
+                rect->anchoredPosition = Vec2(0.0f);
+            }
+        }
+    }
+
+    if (anchorsChanged || pivotChanged) {
+        anchorMin = glm::clamp(anchorMin, Vec2(0.0f), Vec2(1.0f));
+        anchorMax = glm::clamp(anchorMax, Vec2(0.0f), Vec2(1.0f));
+        pivot = glm::clamp(pivot, Vec2(0.0f), Vec2(1.0f));
+        for (entt::entity entity : selection) {
+            RectTransform* rect = registry.try_get<RectTransform>(entity);
+            if (rect == nullptr) continue;
+            const Vec2 parent =
+                ui_parent_size(registry, entity, canvas_size_for(entity));
+            if (anchorsChanged) {
+                ui_set_anchors_keeping_rect(*rect, anchorMin, anchorMax, parent);
+            }
+            if (pivotChanged) {
+                ui_set_pivot_keeping_rect(*rect, pivot, parent);
+            }
+        }
+    }
+
+    if (offsetsChanged) {
+        for (entt::entity entity : selection) {
+            RectTransform* rect = registry.try_get<RectTransform>(entity);
+            if (rect == nullptr) continue;
+            const Vec2 parent =
+                ui_parent_size(registry, entity, canvas_size_for(entity));
+            ui_apply_offsets(*rect, parent, offsets);
+        }
+    }
+
+    if (posSizeChanged) {
+        for (entt::entity entity : selection) {
+            if (RectTransform* rect = registry.try_get<RectTransform>(entity)) {
+                rect->anchoredPosition = anchoredPosition;
+                rect->sizeDelta = sizeDelta;
+            }
+        }
+    }
 }
 
+void draw_layout_group_component(Scene& scene) {
+    const std::vector<entt::entity>& selection = scene.selection();
+    entt::registry& registry = scene.registry();
 
+    LayoutGroup* primary = nullptr;
+    for (entt::entity entity : selection) {
+        if (auto* group = registry.try_get<LayoutGroup>(entity)) {
+            primary = group;
+            break;
+        }
+    }
+    if (primary == nullptr) return;
+
+    int type = (int)primary->type;
+    const char* types[] = {"HBox (horizontal)", "VBox (vertical)",
+                           "Grid (cuadricula)", "Margin (margen)"};
+    bool changed = false;
+    changed |= ImGui::Combo("Tipo", &type, types, 4);
+    changed |= ImGui::DragFloat("Padding", &primary->padding, 1.0f, 0.0f, 4096.0f);
+    changed |= ImGui::DragFloat("Espaciado", &primary->spacing, 1.0f, 0.0f, 4096.0f);
+    changed |= ImGui::Checkbox("Expandir hijos", &primary->expandChildren);
+    changed |= ImGui::DragFloat2("Alineacion", &primary->align.x, 0.01f, 0.0f, 1.0f);
+    if (primary->type == LayoutGroupType::Grid) {
+        changed |= ImGui::DragInt("Columnas", &primary->columns, 0.2f, 1, 32);
+        changed |= ImGui::DragFloat2("Tamano celda", &primary->cellSize.x, 1.0f,
+                                     1.0f, 4096.0f);
+    }
+    ImGui::TextDisabled("Los hijos con RectTransform se colocan solos.");
+
+    if (changed || type != (int)primary->type) {
+        for (entt::entity entity : selection) {
+            if (auto* group = registry.try_get<LayoutGroup>(entity)) {
+                group->type = (LayoutGroupType)type;
+                group->padding = primary->padding;
+                group->spacing = primary->spacing;
+                group->expandChildren = primary->expandChildren;
+                group->align = primary->align;
+                group->columns = primary->columns;
+                group->cellSize = primary->cellSize;
+            }
+        }
+    }
+}
 
 void draw_ui_panel_component(Scene& scene) {
 
@@ -6194,6 +6275,35 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
         }
 
+        if (ImGui::BeginMenu("Layout Group")) {
+
+            const char* labels[] = {"HBox (horizontal)", "VBox (vertical)",
+                                    "Grid (cuadricula)", "Margin (margen)"};
+
+            for (int i = 0; i < 4; ++i) {
+
+                if (ImGui::MenuItem(labels[i], nullptr, false, !sel.empty())) {
+
+                    for (auto e : sel) {
+
+                        if (!scene.registry().any_of<RectTransform>(e)) scene.registry().emplace<RectTransform>(e);
+
+                        auto& group = scene.registry().any_of<LayoutGroup>(e)
+                                          ? scene.registry().get<LayoutGroup>(e)
+                                          : scene.registry().emplace<LayoutGroup>(e);
+
+                        group.type = (LayoutGroupType)i;
+
+                    }
+
+                }
+
+            }
+
+            ImGui::EndMenu();
+
+        }
+
         if (ImGui::BeginMenu("Light")) {
 
             if (ImGui::MenuItem("Directional")) for (auto e : sel) if (!scene.registry().any_of<LightComponent>(e)) { auto& l=scene.registry().emplace<LightComponent>(e); l.type=LightType::Directional; }
@@ -6257,6 +6367,8 @@ void draw_properties(Scene& scene, EditorUI& ui) {
                 else if (componentId == "RectTransform") scene.registry().remove<RectTransform>(e);
 
                 else if (componentId == "UIPanel") scene.registry().remove<UIPanel>(e);
+
+                else if (componentId == "LayoutGroup") scene.registry().remove<LayoutGroup>(e);
 
                 else if (componentId == "Script") {
 
@@ -7048,6 +7160,12 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
             if (open) draw_ui_panel_component(scene);
 
+        } else if (componentId == "LayoutGroup") {
+
+            bool open = component_header(ui, "Layout Group", "LayoutGroup", action);
+
+            if (open) draw_layout_group_component(scene);
+
         } else if (componentId == "MeshRenderer") {
 
             bool open = component_header(ui, "Mesh Renderer", "MeshRenderer", action);
@@ -7304,16 +7422,13 @@ constexpr f32 kToolbarPadding = 5.0f;
 
 constexpr f32 kViewportMargin = 8.0f;
 
-constexpr int kToolButtonCount = 9;
 
 
+ImVec2 toolbar_panel_size() {
 
-ImVec2 toolbar_panel_size(const EditorCamera& camera) {
-
-    // The 3D toolbar only draws the transform tools plus snap (5 buttons);
-    // the 2D toolbar adds canvas anchors/pivot/extra/fill (9 buttons). Each
-    // viewport mode gets its own panel size so there is no leftover space.
-    const int toolCount = camera.twoD ? kToolButtonCount : 5;
+    // Transform tools + snap. The 2D-only layout tools live in their own
+    // floating panel at the bottom-right of the viewport.
+    constexpr int toolCount = 5;
 
     return ImVec2(kToolButtonSize * (f32)toolCount +
 
@@ -7679,6 +7794,66 @@ bool vec2_near(const Vec2& a, const Vec2& b) {
 
 
 
+// Aligns the selected rects inside their anchor box. `align` is a preset grid
+// value: 0 = left/bottom, 0.5 = center, 1 = right/top.
+void apply_alignment(Scene& scene, const Vec2& align) {
+
+    for (entt::entity entity : scene.selection()) {
+
+        RectTransform* rect = scene.registry().try_get<RectTransform>(entity);
+
+        if (rect == nullptr) continue;
+
+        const entt::entity canvas = ui_canvas(scene.registry(), entity);
+
+        Vec2 canvasSize(1920.0f, 1080.0f);
+
+        if (canvas != entt::null) {
+
+            if (const CanvasComponent* c =
+                    scene.registry().try_get<CanvasComponent>(canvas)) {
+
+                canvasSize = c->referenceResolution;
+
+            }
+
+        }
+
+        const Vec2 parent =
+            ui_parent_size(scene.registry(), entity, canvasSize);
+
+        const UIRect current = ui_rect_from_transform(*rect, parent);
+
+        const Vec2 anchorMin(rect->anchorMin.x * parent.x,
+                             rect->anchorMin.y * parent.y);
+
+        const Vec2 anchorMax(rect->anchorMax.x * parent.x,
+                             rect->anchorMax.y * parent.y);
+
+        const Vec2 size = current.size();
+
+        Vec2 minPos = current.min;
+
+        minPos.x = align.x <= 0.0f
+                       ? anchorMin.x
+                       : (align.x >= 1.0f
+                              ? anchorMax.x - size.x
+                              : (anchorMin.x + anchorMax.x - size.x) * 0.5f);
+
+        minPos.y = align.y <= 0.0f
+                       ? anchorMin.y
+                       : (align.y >= 1.0f
+                              ? anchorMax.y - size.y
+                              : (anchorMin.y + anchorMax.y - size.y) * 0.5f);
+
+        rect->anchoredPosition =
+            minPos - anchorMin - (anchorMax - anchorMin) * rect->pivot +
+            rect->pivot * size;
+
+    }
+
+}
+
 bool draw_preset_grid(const char* id, const Vec2& current, Vec2& picked) {
 
     bool chose = false;
@@ -7766,6 +7941,26 @@ bool draw_preset_grid(const char* id, const Vec2& current, Vec2& picked) {
     ImGui::PopID();
 
     return chose;
+
+}
+
+
+
+Vec2 ui_canvas_size_for(const entt::registry& registry, entt::entity entity) {
+
+    const entt::entity canvas = ui_canvas(registry, entity);
+
+    if (canvas != entt::null) {
+
+        if (const CanvasComponent* c = registry.try_get<CanvasComponent>(canvas)) {
+
+            return c->referenceResolution;
+
+        }
+
+    }
+
+    return Vec2(1920.0f, 1080.0f);
 
 }
 
@@ -7895,101 +8090,48 @@ void apply_anchor_preset_by_index(Scene& scene, int index) {
 
 void apply_fill_preset_by_index(Scene& scene, int index) {
 
-    // Fill presets (Godot-style), index 0-4:
+    // 0=Llenar abajo 1=Llenar arriba 2=Llenar izquierda 3=Llenar derecha
 
-    // 0=Llenar horizontal 1=Llenar vertical 2=Centrar 3=Estirar tamaño 4=Restablecer anclas
+    // 4=Todo el canvas.
+
+    Vec2 min(0.5f);
+
+    Vec2 max(0.5f);
 
     switch (index) {
 
-        case 0: // Llenar horizontal
+        case 0: min = Vec2(0.0f, 0.0f); max = Vec2(1.0f, 0.0f); break;
 
-            for (entt::entity entity : scene.selection()) {
+        case 1: min = Vec2(0.0f, 1.0f); max = Vec2(1.0f, 1.0f); break;
 
-                if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
+        case 2: min = Vec2(0.0f, 0.0f); max = Vec2(0.0f, 1.0f); break;
 
-                    r->anchorMin = Vec2(0.0f, 0.5f);
+        case 3: min = Vec2(1.0f, 0.0f); max = Vec2(1.0f, 1.0f); break;
 
-                    r->anchorMax = Vec2(1.0f, 0.5f);
+        case 4: min = Vec2(0.0f, 0.0f); max = Vec2(1.0f, 1.0f); break;
 
-                }
+        default: return;
 
-            }
+    }
 
-            break;
+    for (entt::entity entity : scene.selection()) {
 
-        case 1: // Llenar vertical
+        RectTransform* rect = scene.registry().try_get<RectTransform>(entity);
 
-            for (entt::entity entity : scene.selection()) {
+        if (rect == nullptr) continue;
 
-                if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
+        rect->anchorMin = min;
 
-                    r->anchorMin = Vec2(0.5f, 0.0f);
+        rect->anchorMax = max;
 
-                    r->anchorMax = Vec2(0.5f, 1.0f);
+        const Vec2 parent = ui_parent_size(
+            scene.registry(), entity, ui_canvas_size_for(scene.registry(), entity));
 
-                }
-
-            }
-
-            break;
-
-        case 2: // Centrar
-
-            for (entt::entity entity : scene.selection()) {
-
-                if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                    r->anchorMin = Vec2(0.5f, 0.5f);
-
-                    r->anchorMax = Vec2(0.5f, 0.5f);
-
-                    r->anchoredPosition = Vec2(0.0f, 0.0f);
-
-                }
-
-            }
-
-            break;
-
-        case 3: // Estirar tamaño
-
-            for (entt::entity entity : scene.selection()) {
-
-                if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                    r->sizeDelta = Vec2(0.0f, 0.0f);
-
-                }
-
-            }
-
-            break;
-
-        case 4: // Restablecer anclas
-
-            for (entt::entity entity : scene.selection()) {
-
-                if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                    r->anchorMin = Vec2(0.5f, 0.5f);
-
-                    r->anchorMax = Vec2(0.5f, 0.5f);
-
-                }
-
-            }
-
-            break;
-
-        default:
-
-            break;
+        ui_apply_offsets(*rect, parent, UIOffsets{});
 
     }
 
 }
-
-
 
 void apply_pivot_preset(Scene& scene, const Vec2& pivot) {
 
@@ -8177,6 +8319,46 @@ void draw_extra_options_icon(ImDrawList* drawList,
 
 }
 
+void draw_align_icon(ImDrawList* drawList,
+
+                     const ImVec2& center,
+
+                     ImU32 color) {
+
+    drawList->AddLine(ImVec2(center.x - 6.0f, center.y - 6.0f),
+
+                      ImVec2(center.x - 6.0f, center.y + 6.0f), color, 1.5f);
+
+    drawList->AddRectFilled(ImVec2(center.x - 5.0f, center.y - 3.5f),
+
+                            ImVec2(center.x + 4.0f, center.y - 1.0f), color,
+
+                            1.0f);
+
+    drawList->AddRectFilled(ImVec2(center.x - 5.0f, center.y + 1.0f),
+
+                            ImVec2(center.x + 1.0f, center.y + 3.5f), color,
+
+                            1.0f);
+
+}
+
+void draw_reset_layout_icon(ImDrawList* drawList,
+
+                            const ImVec2& center,
+
+                            ImU32 color) {
+
+    drawList->AddRect(ImVec2(center.x - 5.0f, center.y - 5.0f),
+
+                      ImVec2(center.x + 5.0f, center.y + 5.0f), color, 0.0f,
+
+                      0, 1.3f);
+
+    drawList->AddCircleFilled(center, 1.6f, color);
+
+}
+
 
 
 void draw_viewport_toolbar(EditorUI& ui,
@@ -8187,7 +8369,7 @@ void draw_viewport_toolbar(EditorUI& ui,
 
                            const ImVec2& imageMin) {
 
-    const ImVec2 panelSize = toolbar_panel_size(camera);
+    const ImVec2 panelSize = toolbar_panel_size();
 
     const ImVec2 panelMin(imageMin.x + kViewportMargin,
 
@@ -8427,23 +8609,73 @@ void draw_viewport_toolbar(EditorUI& ui,
 
 
 
-    // ---- Extra layout options next to the tools (only available in 2D mode)
+}
 
-    // -----------------------------------------------------------------------
 
+
+ImVec2 layout_toolbar_panel_size(bool collapsed) {
+
+    // Chevron + anchor, pivot, extra, fill, align and reset.
+    const int buttonCount = collapsed ? 1 : 7;
+
+    return ImVec2(kToolButtonSize * (f32)buttonCount +
+                      kToolButtonSpacing * (f32)(buttonCount - 1) +
+                      kToolbarPadding * 2.0f,
+                  kToolButtonSize + kToolbarPadding * 2.0f);
+
+}
+
+// Floating layout tools for the 2D viewport, anchored to its bottom-right.
+void draw_layout_toolbar(EditorUI& ui,
+                         Scene& scene,
+                         const EditorCamera& camera,
+                         const ImVec2& imageMin,
+                         const ImVec2& imageSize) {
     if (!camera.twoD) {
-
-        // No hacer nada: la barra de herramientas ya fue dibujada arriba y el
-
-        // resto de la función continúa normalmente. No llamamos ImGui::End()
-
-        // aquí porque draw_viewport_toolbar no owns el Begin/End del viewport.
-
         return;
-
     }
 
+    const ImVec2 panelSize = layout_toolbar_panel_size(ui.layoutPanelCollapsed);
+    const ImVec2 panelMin(
+        imageMin.x + imageSize.x - kViewportMargin - panelSize.x,
+        imageMin.y + imageSize.y - kViewportMargin - panelSize.y);
+    const ImVec2 panelMax(panelMin.x + panelSize.x, panelMin.y + panelSize.y);
 
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    drawList->AddRectFilled(panelMin, panelMax, IM_COL32(16, 18, 22, 205), 6.0f);
+    drawList->AddRect(panelMin, panelMax, IM_COL32(255, 255, 255, 26), 6.0f);
+
+    ImGui::SetCursorScreenPos(
+        ImVec2(panelMin.x + kToolbarPadding, panelMin.y + kToolbarPadding));
+
+    CustomToolButton collapseButton = custom_tool_button(
+        "##layout_collapse", false,
+        ui.layoutPanelCollapsed ? "Mostrar herramientas de layout"
+                                : "Ocultar herramientas de layout");
+    {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 c = button_center(collapseButton);
+        const ImU32 col = tool_icon_color(collapseButton);
+        const f32 s = 4.0f;
+        if (ui.layoutPanelCollapsed) {
+            dl->AddTriangleFilled(ImVec2(c.x - s, c.y - s),
+                                  ImVec2(c.x - s, c.y + s),
+                                  ImVec2(c.x + s, c.y), col);
+        } else {
+            dl->AddTriangleFilled(ImVec2(c.x + s, c.y - s),
+                                  ImVec2(c.x + s, c.y + s),
+                                  ImVec2(c.x - s, c.y), col);
+        }
+    }
+    if (collapseButton.clicked) {
+        ui.layoutPanelCollapsed = !ui.layoutPanelCollapsed;
+    }
+
+    if (ui.layoutPanelCollapsed) {
+        return;
+    }
+
+    ImGui::SameLine(0.0f, kToolButtonSpacing);
 
     // Anchors and pivots are 3x3 presets, available for any selection that has
 
@@ -8527,7 +8759,6 @@ void draw_viewport_toolbar(EditorUI& ui,
 
 
 
-    ImGui::SameLine(0.0f, kToolButtonSpacing);
 
     CustomToolButton anchorButton = custom_tool_button(
 
@@ -8805,123 +9036,47 @@ void draw_viewport_toolbar(EditorUI& ui,
 
     if (ImGui::BeginPopup("##fill_preset")) {
 
-        ImGui::TextDisabled("Relleno");
+        ImGui::TextDisabled("Llenar");
 
         ImGui::Separator();
 
         if (hasRect) {
 
-            // Fill presets (Godot-style)
+            if (ImGui::MenuItem("Llenar abajo")) {
 
-            static int fillPresetSel = -1;
-
-            if (ImGui::Combo("##fill_preset_combo", &fillPresetSel,
-
-                             "Llenar horizontal\0"
-
-                             "Llenar vertical\0"
-
-                             "Centrar\0"
-
-                             "Estirar tamaño\0"
-
-                             "Restablecer anclas\0")) {
-
-                apply_fill_preset_by_index(scene, fillPresetSel);
+                apply_fill_preset_by_index(scene, 0);
 
                 ui.sceneDirty = true;
 
             }
 
-            ImGui::Separator();
+            if (ImGui::MenuItem("Llenar arriba")) {
 
-            // Individual quick presets (also accessible from combo)
-
-            if (ImGui::MenuItem("Llenar horizontal")) {
-
-                for (entt::entity entity : scene.selection()) {
-
-                    if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                        r->anchorMin = Vec2(0.0f, 0.5f);
-
-                        r->anchorMax = Vec2(1.0f, 0.5f);
-
-                    }
-
-                }
+                apply_fill_preset_by_index(scene, 1);
 
                 ui.sceneDirty = true;
 
             }
 
-            if (ImGui::MenuItem("Llenar vertical")) {
+            if (ImGui::MenuItem("Llenar izquierda")) {
 
-                for (entt::entity entity : scene.selection()) {
-
-                    if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                        r->anchorMin = Vec2(0.5f, 0.0f);
-
-                        r->anchorMax = Vec2(0.5f, 1.0f);
-
-                    }
-
-                }
+                apply_fill_preset_by_index(scene, 2);
 
                 ui.sceneDirty = true;
 
             }
 
-            if (ImGui::MenuItem("Centrar")) {
+            if (ImGui::MenuItem("Llenar derecha")) {
 
-                for (entt::entity entity : scene.selection()) {
-
-                    if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                        r->anchorMin = Vec2(0.5f, 0.5f);
-
-                        r->anchorMax = Vec2(0.5f, 0.5f);
-
-                        r->anchoredPosition = Vec2(0.0f, 0.0f);
-
-                    }
-
-                }
+                apply_fill_preset_by_index(scene, 3);
 
                 ui.sceneDirty = true;
 
             }
 
-            if (ImGui::MenuItem("Estirar tamaño")) {
+            if (ImGui::MenuItem("Todo el canvas")) {
 
-                for (entt::entity entity : scene.selection()) {
-
-                    if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                        r->sizeDelta = Vec2(0.0f, 0.0f);
-
-                    }
-
-                }
-
-                ui.sceneDirty = true;
-
-            }
-
-            if (ImGui::MenuItem("Restablecer anclas")) {
-
-                for (entt::entity entity : scene.selection()) {
-
-                    if (RectTransform* r = scene.registry().try_get<RectTransform>(entity)) {
-
-                        r->anchorMin = Vec2(0.5f, 0.5f);
-
-                        r->anchorMax = Vec2(0.5f, 0.5f);
-
-                    }
-
-                }
+                apply_fill_preset_by_index(scene, 4);
 
                 ui.sceneDirty = true;
 
@@ -8937,9 +9092,78 @@ void draw_viewport_toolbar(EditorUI& ui,
 
     }
 
+    ImGui::SameLine(0.0f, kToolButtonSpacing);
+
+    CustomToolButton alignButton = custom_tool_button(
+        "##tool_align", false, "Alinear dentro del padre");
+
+    draw_align_icon(ImGui::GetWindowDrawList(),
+
+                    button_center(alignButton),
+
+                    tool_icon_color(alignButton));
+
+    if (alignButton.clicked) {
+
+        ImGui::OpenPopup("##align_preset");
+
+    }
+
+    if (ImGui::BeginPopup("##align_preset")) {
+
+        ImGui::TextDisabled("Alinear");
+
+        ImGui::Separator();
+
+        Vec2 picked(0.0f);
+
+        if (draw_preset_grid("##align_grid", Vec2(-1.0f), picked)) {
+
+            apply_alignment(scene, picked);
+
+            ui.sceneDirty = true;
+
+        }
+
+        ImGui::EndPopup();
+
+    }
+
+    ImGui::SameLine(0.0f, kToolButtonSpacing);
+
+    CustomToolButton resetLayoutButton = custom_tool_button(
+
+        "##tool_reset_layout", false, "Restablecer layout (ancla y pivote al centro)");
+
+    draw_reset_layout_icon(ImGui::GetWindowDrawList(),
+
+                           button_center(resetLayoutButton),
+
+                           tool_icon_color(resetLayoutButton));
+
+    if (resetLayoutButton.clicked) {
+
+        for (entt::entity entity : scene.selection()) {
+
+            if (RectTransform* rect = scene.registry().try_get<RectTransform>(entity)) {
+
+                rect->anchorMin = Vec2(0.5f);
+
+                rect->anchorMax = Vec2(0.5f);
+
+                rect->pivot = Vec2(0.5f);
+
+                rect->anchoredPosition = Vec2(0.0f);
+
+            }
+
+        }
+
+        ui.sceneDirty = true;
+
+    }
+
 }
-
-
 
 // Editor-only representation of the game resolution over the 2D viewport.
 
@@ -8971,68 +9195,42 @@ void draw_canvas_guide(const EditorUI& ui,
 
 
 
-    bool hasScreenCanvas = false;
-
+    // The guide is anchored to the Canvas object: the Canvas is the box that
+    // holds the UI, so its frame follows the Canvas transform (and its size
+    // comes from the Canvas reference resolution), not the viewport camera.
+    entt::entity canvasEntity = entt::null;
+    const CanvasComponent* canvasComponent = nullptr;
     scene.registry().view<CanvasComponent>().each(
-
-        [&](entt::entity, const CanvasComponent& canvas) {
-
-            if (canvas.renderMode != CanvasRenderMode::WorldSpace) {
-
-                hasScreenCanvas = true;
-
+        [&](entt::entity entity, const CanvasComponent& canvas) {
+            if (canvasEntity == entt::null) {
+                canvasEntity = entity;
+                canvasComponent = &canvas;
             }
-
         });
-
-    if (!hasScreenCanvas) {
-
+    if (canvasEntity == entt::null || canvasComponent == nullptr) {
         return;
-
     }
-
-
-
-    const int gameWidth =
-
-        std::clamp(ui.projectSettings.window.width, 1, 16384);
-
-    const int gameHeight =
-
-        std::clamp(ui.projectSettings.window.height, 1, 16384);
 
     constexpr f32 kCanvasWorldScale = 0.01f; // 100 px = 1 world unit
 
+    const f32 frameWidth =
+        canvasComponent->referenceResolution.x * kCanvasWorldScale;
+    const f32 frameHeight =
+        canvasComponent->referenceResolution.y * kCanvasWorldScale;
 
+    Vec3 canvasOrigin(0.0f);
+    if (const WorldTransform* world =
+            scene.registry().try_get<WorldTransform>(canvasEntity)) {
+        canvasOrigin = Vec3(world->matrix[3]);
+    }
 
-    // Canvas always starts at world (0,0) in 2D mode, matching the pivot origin.
-
-    // In 2D the camera pivot is the center of the visible area, so the canvas
-
-    // frame is drawn anchored at (0,0) world space, not centered on the camera.
-
-    const f32 frameWidth = (f32)gameWidth * kCanvasWorldScale;
-
-    const f32 frameHeight = (f32)gameHeight * kCanvasWorldScale;
-
-    const f32 halfWidth = frameWidth * 0.5f;
-
-    const f32 halfHeight = frameHeight * 0.5f;
-
-
-
-    // World-space corners at (0,0) origin.
-
+    // The canvas rect spans (0,0)-(W,H) in canvas pixels relative to the
+    // Canvas object origin, exactly the space the UI widgets are laid out in.
     const Vec3 corners[4] = {
-
-        Vec3(-halfWidth, -halfHeight, 0.0f),
-
-        Vec3( halfWidth, -halfHeight, 0.0f),
-
-        Vec3( halfWidth,  halfHeight, 0.0f),
-
-        Vec3(-halfWidth,  halfHeight, 0.0f),
-
+        canvasOrigin + Vec3(0.0f, 0.0f, 0.0f),
+        canvasOrigin + Vec3(frameWidth, 0.0f, 0.0f),
+        canvasOrigin + Vec3(frameWidth, frameHeight, 0.0f),
+        canvasOrigin + Vec3(0.0f, frameHeight, 0.0f),
     };
 
 
@@ -9117,9 +9315,11 @@ void draw_canvas_guide(const EditorUI& ui,
 
     char label[64];
 
-    std::snprintf(label, sizeof(label), "Canvas %d x %d", gameWidth,
+    std::snprintf(label, sizeof(label), "Canvas %d x %d",
 
-                  gameHeight);
+                  (int)canvasComponent->referenceResolution.x,
+
+                  (int)canvasComponent->referenceResolution.y);
 
     const ImVec2 textSize = ImGui::CalcTextSize(label);
 
@@ -9184,12 +9384,26 @@ static void render_viewport_frame(EditorUI& ui,
         editor_camera_projection(camera, aspect) * editor_camera_view(camera);
 
     const ImVec2 panelMin(imageMin.x + kViewportMargin, imageMin.y + kViewportMargin);
-    const ImVec2 panelSize = toolbar_panel_size(camera);
+    const ImVec2 panelSize = toolbar_panel_size();
     const ImVec2 mousePosition = ImGui::GetIO().MousePos;
     const bool toolbarHovered = imageHovered && mousePosition.x >= panelMin.x &&
         mousePosition.x <= panelMin.x + panelSize.x &&
         mousePosition.y >= panelMin.y &&
         mousePosition.y <= panelMin.y + panelSize.y;
+
+    bool layoutToolbarHovered = false;
+    if (camera.twoD) {
+        const ImVec2 layoutPanelSize =
+            layout_toolbar_panel_size(ui.layoutPanelCollapsed);
+        const ImVec2 layoutPanelMin(
+            imageMin.x + imageSize.x - kViewportMargin - layoutPanelSize.x,
+            imageMin.y + imageSize.y - kViewportMargin - layoutPanelSize.y);
+        layoutToolbarHovered =
+            imageHovered && mousePosition.x >= layoutPanelMin.x &&
+            mousePosition.x <= layoutPanelMin.x + layoutPanelSize.x &&
+            mousePosition.y >= layoutPanelMin.y &&
+            mousePosition.y <= layoutPanelMin.y + layoutPanelSize.y;
+    }
 
     // Editor-only game/canvas frame. Drawn before the gizmos so handles stay
     // on top; it is never part of the Game view or the exported runtime.
@@ -9215,6 +9429,7 @@ static void render_viewport_frame(EditorUI& ui,
                                       camera.twoD);
 
     draw_viewport_toolbar(ui, scene, camera, imageMin);
+    draw_layout_toolbar(ui, scene, camera, imageMin, imageSize);
     // The 2D viewport has no axis compass; navigation is free in 2D.
     const bool compassHovered =
         !camera.twoD
@@ -9241,7 +9456,7 @@ static void render_viewport_frame(EditorUI& ui,
 
     if (selectedIsCamera || ui.previewCamera) {
         ImGui::SetCursorScreenPos(
-            ImVec2(imageMin.x + kViewportMargin, imageMin.y + kViewportMargin + toolbar_panel_size(camera).y + 4.0f));
+            ImVec2(imageMin.x + kViewportMargin, imageMin.y + kViewportMargin + toolbar_panel_size().y + 4.0f));
         ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(32, 35, 41, 205));
         ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32(78, 84, 96, 230));
         ImGui::PushStyleColor(ImGuiCol_FrameBgActive, IM_COL32(57, 110, 190, 240));
@@ -9264,7 +9479,7 @@ static void render_viewport_frame(EditorUI& ui,
     }
 
     const bool uiOverlayHovered =
-        toolbarHovered || compassHovered;
+        toolbarHovered || layoutToolbarHovered || compassHovered;
 
     const ImGuiIO& io = ImGui::GetIO();
     const Vec2 mouse(io.MousePos.x, io.MousePos.y);
@@ -11620,6 +11835,20 @@ void editor_ui_draw(EditorUI& ui,
 
                 if (ImGui::MenuItem("UIPanel")) ui.createUIPanelRequested = true;
 
+                if (ImGui::BeginMenu("Contenedor")) {
+
+                    if (ImGui::MenuItem("HBox (horizontal)")) ui.createUILayoutRequested = 0;
+
+                    if (ImGui::MenuItem("VBox (vertical)")) ui.createUILayoutRequested = 1;
+
+                    if (ImGui::MenuItem("Grid (cuadricula)")) ui.createUILayoutRequested = 2;
+
+                    if (ImGui::MenuItem("Margin (margen)")) ui.createUILayoutRequested = 3;
+
+                    ImGui::EndMenu();
+
+                }
+
                 ImGui::EndMenu();
 
             }
@@ -11833,6 +12062,30 @@ void editor_ui_draw(EditorUI& ui,
         ui.createUIPanelRequested = false;
 
         scene.create_ui_panel();
+
+        ui.sceneDirty = true;
+
+    }
+
+    if (ui.createUILayoutRequested >= 0) {
+
+        const int layoutType = ui.createUILayoutRequested;
+
+        ui.createUILayoutRequested = -1;
+
+        const entt::entity container = scene.create_ui_panel();
+
+        if (LayoutGroup* group = scene.registry().try_get<LayoutGroup>(container)) {
+
+            group->type = (LayoutGroupType)layoutType;
+
+        } else {
+
+            auto& g = scene.registry().emplace<LayoutGroup>(container);
+
+            g.type = (LayoutGroupType)layoutType;
+
+        }
 
         ui.sceneDirty = true;
 

@@ -2,6 +2,7 @@
 
 #include "editor/camera.h"
 #include "editor/picking.h"
+#include "scene/ui_layout.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -845,6 +846,352 @@ void draw_scale_gizmo(ImDrawList* drawList,
                       IM_COL32(0, 0, 0, 160));
 }
 
+constexpr f32 kUiWorldScale = 0.01f;
+constexpr f32 kMinUiSizePixels = 1.0f;
+
+struct UISpace {
+    Mat4 canvasWorld{1.0f};
+    Vec2 parentOrigin{0.0f};
+    Vec2 parentSize{1.0f};
+};
+
+// Canvas transform and parent space for a UI entity, in canvas pixels.
+bool ui_space_for(const Scene& scene, entt::entity entity, UISpace& out) {
+    const entt::registry& registry = scene.registry();
+    const entt::entity canvasEntity = ui_canvas(registry, entity);
+    if (canvasEntity == entt::null) {
+        return false;
+    }
+    const CanvasComponent* canvas =
+        registry.try_get<CanvasComponent>(canvasEntity);
+    if (canvas == nullptr) {
+        return false;
+    }
+
+    const Vec2 canvasSize = canvas->referenceResolution;
+    out.parentSize = canvasSize;
+    out.parentOrigin = Vec2(0.0f);
+    const entt::entity parent = ui_parent(registry, entity);
+    if (parent != entt::null && parent != canvasEntity) {
+        const UIRect parentRect = ui_resolve_rect(registry, parent, canvasSize);
+        out.parentSize = parentRect.size();
+        out.parentOrigin = parentRect.min;
+    }
+
+    Mat4 canvasLocal(1.0f);
+    if (const Transform* transform = registry.try_get<Transform>(canvasEntity)) {
+        canvasLocal = transform->local_matrix();
+    }
+    out.canvasWorld = parent_world(scene, canvasEntity) * canvasLocal *
+                      glm::scale(Mat4(1.0f), Vec3(kUiWorldScale));
+    return true;
+}
+
+// Mouse position in the widget's parent space (canvas pixels).
+bool mouse_in_ui_space(const Mat4& viewProj,
+                       const Vec2& viewportMin,
+                       const Vec2& viewportSize,
+                       const Vec2& mouse,
+                       const UISpace& space,
+                       Vec2& out) {
+    const Mat4 inverseViewProjection = glm::inverse(viewProj);
+    const Ray ray = screen_ray(inverseViewProjection,
+                               mouse,
+                               viewportMin,
+                               viewportSize);
+    Vec3 hit;
+    if (!ray_plane(ray, Vec3(0.0f), Vec3(0.0f, 0.0f, 1.0f), hit)) {
+        return false;
+    }
+    const Vec3 canvasPoint =
+        Vec3(glm::inverse(space.canvasWorld) * Vec4(hit, 1.0f));
+    out = Vec2(canvasPoint.x - space.parentOrigin.x,
+               canvasPoint.y - space.parentOrigin.y);
+    return true;
+}
+
+bool ui_rect_corners(const Mat4& viewProj,
+                     const Vec2& viewportMin,
+                     const Vec2& viewportSize,
+                     const UISpace& space,
+                     const UIRect& rect,
+                     f32 angle,
+                     Vec2 corners[4]) {
+    const Vec2 center = rect.center();
+    const f32 c = std::cos(angle);
+    const f32 s = std::sin(angle);
+    const auto rotate = [&](const Vec2& p) {
+        const Vec2 d = p - center;
+        return center + Vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+    };
+    const Vec2 points[4] = {
+        rotate({rect.min.x, rect.min.y}),
+        rotate({rect.max.x, rect.min.y}),
+        rotate({rect.max.x, rect.max.y}),
+        rotate({rect.min.x, rect.max.y}),
+    };
+    for (int i = 0; i < 4; ++i) {
+        const Vec3 world = Vec3(space.canvasWorld *
+                               Vec4(points[i].x + space.parentOrigin.x,
+                                    points[i].y + space.parentOrigin.y,
+                                    0.0f, 1.0f));
+        if (!project_point(viewProj, world, viewportMin, viewportSize,
+                           corners[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+f32 ui_entity_angle(const Scene& scene, entt::entity entity) {
+    if (const Transform* transform = scene.registry().try_get<Transform>(entity)) {
+        return 2.0f * std::atan2(transform->rotation.z, transform->rotation.w);
+    }
+    return 0.0f;
+}
+
+void ui_handles_from_corners(const Vec2 corners[4], Vec2 handles[8]) {
+    handles[0] = (corners[0] + corners[3]) * 0.5f; // left
+    handles[1] = (corners[1] + corners[2]) * 0.5f; // right
+    handles[2] = (corners[0] + corners[1]) * 0.5f; // bottom
+    handles[3] = (corners[3] + corners[2]) * 0.5f; // top
+    handles[4] = corners[0];                       // bottom-left
+    handles[5] = corners[1];                       // bottom-right
+    handles[6] = corners[2];                       // top-right
+    handles[7] = corners[3];                       // top-left
+}
+
+void draw_ui_2d_gizmo(ImDrawList* drawList,
+                     const Vec2 handles[8],
+                     int hoverHandle) {
+    const ImU32 outline = hoverHandle == -2 ? IM_COL32(255, 214, 64, 240)
+                                           : IM_COL32(255, 152, 48, 220);
+    drawList->AddLine(to_imgui(handles[4]), to_imgui(handles[5]), outline, 1.8f);
+    drawList->AddLine(to_imgui(handles[5]), to_imgui(handles[6]), outline, 1.8f);
+    drawList->AddLine(to_imgui(handles[6]), to_imgui(handles[7]), outline, 1.8f);
+    drawList->AddLine(to_imgui(handles[7]), to_imgui(handles[4]), outline, 1.8f);
+
+    for (int i = 0; i < 8; ++i) {
+        const bool hot = i == hoverHandle;
+        const f32 half =
+            hot ? kResizeHandleDrawSize + 1.0f : kResizeHandleDrawSize;
+        const ImU32 fill = hot ? IM_COL32(255, 214, 64, 255)
+                               : IM_COL32(240, 242, 246, 235);
+        const ImVec2 min(handles[i].x - half, handles[i].y - half);
+        const ImVec2 max(handles[i].x + half, handles[i].y + half);
+        drawList->AddRectFilled(min, max, fill);
+        drawList->AddRect(min, max, IM_COL32(0, 0, 0, 180));
+    }
+}
+
+void apply_ui_2d(GizmoState& gizmo,
+                 Scene& scene,
+                 const Mat4& viewProj,
+                 const Vec2& viewportMin,
+                 const Vec2& viewportSize,
+                 const Vec2& mouse) {
+    GizmoUIDrag& drag = gizmo.dragUI;
+    if (!drag.active || drag.target == entt::null) {
+        return;
+    }
+    RectTransform* rect = scene.registry().try_get<RectTransform>(drag.target);
+    if (rect == nullptr) {
+        drag.active = false;
+        return;
+    }
+
+    UISpace space;
+    if (!ui_space_for(scene, drag.target, space)) {
+        return;
+    }
+    Vec2 mouseParent;
+    if (!mouse_in_ui_space(viewProj, viewportMin, viewportSize, mouse, space,
+                           mouseParent)) {
+        return;
+    }
+
+    const Vec2 delta = mouseParent - drag.startMouse;
+    const UIRect start =
+        ui_rect_from_transform(drag.startRect, drag.startParentSize);
+    UIRect out = start;
+    const f32 grid = std::max(gizmo.snapGrid, 1e-4f);
+
+    if (drag.handle < 0) {
+        // Move the whole rect.
+        out.min += delta;
+        out.max += delta;
+        if (gizmo.snapEnabled) {
+            out.min.x = std::round(out.min.x / grid) * grid;
+            out.min.y = std::round(out.min.y / grid) * grid;
+            out.max = out.min + start.size();
+        }
+    } else {
+        int dx = 0;
+        int dy = 0;
+        resize_handle_directions(drag.handle, dx, dy);
+        if (dx < 0) {
+            out.min.x = start.min.x + delta.x;
+        } else if (dx > 0) {
+            out.max.x = start.max.x + delta.x;
+        }
+        if (dy < 0) {
+            out.min.y = start.min.y + delta.y;
+        } else if (dy > 0) {
+            out.max.y = start.max.y + delta.y;
+        }
+
+        // Keep a minimum size while dragging.
+        if (out.max.x - out.min.x < kMinUiSizePixels) {
+            if (dx < 0) {
+                out.min.x = out.max.x - kMinUiSizePixels;
+            } else if (dx > 0) {
+                out.max.x = out.min.x + kMinUiSizePixels;
+            }
+        }
+        if (out.max.y - out.min.y < kMinUiSizePixels) {
+            if (dy < 0) {
+                out.min.y = out.max.y - kMinUiSizePixels;
+            } else if (dy > 0) {
+                out.max.y = out.min.y + kMinUiSizePixels;
+            }
+        }
+
+        if (gizmo.snapEnabled) {
+            if (dx < 0) {
+                out.min.x = std::round(out.min.x / grid) * grid;
+            } else if (dx > 0) {
+                out.max.x = std::round(out.max.x / grid) * grid;
+            }
+            if (dy < 0) {
+                out.min.y = std::round(out.min.y / grid) * grid;
+            } else if (dy > 0) {
+                out.max.y = std::round(out.max.y / grid) * grid;
+            }
+        }
+    }
+
+    // Convert the edited rect back to the RectTransform. Anchors and pivot stay
+    // as they were at drag start.
+    const Vec2 anchorMin(drag.startRect.anchorMin.x * drag.startParentSize.x,
+                         drag.startRect.anchorMin.y * drag.startParentSize.y);
+    const Vec2 anchorMax(drag.startRect.anchorMax.x * drag.startParentSize.x,
+                         drag.startRect.anchorMax.y * drag.startParentSize.y);
+    UIOffsets offsets;
+    offsets.left = out.min.x - anchorMin.x;
+    offsets.bottom = out.min.y - anchorMin.y;
+    offsets.right = anchorMax.x - out.max.x;
+    offsets.top = anchorMax.y - out.max.y;
+
+    rect->anchorMin = drag.startRect.anchorMin;
+    rect->anchorMax = drag.startRect.anchorMax;
+    rect->pivot = drag.startRect.pivot;
+    ui_apply_offsets(*rect, drag.startParentSize, offsets);
+}
+
+bool gizmo_draw_ui_2d(GizmoState& gizmo,
+                     Scene& scene,
+                     const Mat4& viewProj,
+                     const Vec2& viewportMin,
+                     const Vec2& viewportSize,
+                     bool viewportHovered,
+                     bool blocked,
+                     entt::entity target) {
+    gizmo.hoverResizeHandle = -1;
+
+    const ImGuiIO& io = ImGui::GetIO();
+    const Vec2 mouse(io.MousePos.x, io.MousePos.y);
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+    UISpace space;
+    if (!ui_space_for(scene, target, space)) {
+        gizmo.dragUI.active = false;
+        return false;
+    }
+    RectTransform* rect = scene.registry().try_get<RectTransform>(target);
+    if (rect == nullptr) {
+        gizmo.dragUI.active = false;
+        return false;
+    }
+
+    if (gizmo.dragUI.active) {
+        apply_ui_2d(gizmo, scene, viewProj, viewportMin, viewportSize, mouse);
+        rect = scene.registry().try_get<RectTransform>(target);
+        if (rect == nullptr) {
+            gizmo.dragUI.active = false;
+            return false;
+        }
+        gizmo.hovered = true;
+        gizmo.hoverResizeHandle =
+            gizmo.dragUI.handle >= 0 ? gizmo.dragUI.handle : -2;
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            gizmo.dragUI.active = false;
+        }
+        ui_space_for(scene, target, space);
+    }
+
+    const UIRect localRect = ui_rect_from_transform(*rect, space.parentSize);
+    const f32 angle = ui_entity_angle(scene, target);
+    Vec2 corners[4];
+    if (!ui_rect_corners(viewProj, viewportMin, viewportSize, space, localRect,
+                        angle, corners)) {
+        return gizmo.hovered;
+    }
+    Vec2 handles[8];
+    ui_handles_from_corners(corners, handles);
+
+    const bool interactive =
+        viewportHovered && !blocked && !io.KeyAlt && !io.KeyCtrl;
+    if (!gizmo.dragUI.active && interactive) {
+        f32 best = std::numeric_limits<f32>::infinity();
+        int bestHandle = -1;
+        for (int i = 0; i < 8; ++i) {
+            const f32 distance = glm::length(mouse - handles[i]);
+            if (distance <= kResizeHandlePixels && distance < best) {
+                best = distance;
+                bestHandle = i;
+            }
+        }
+
+        Vec2 mouseParent;
+        const bool hasMouseParent = mouse_in_ui_space(
+            viewProj, viewportMin, viewportSize, mouse, space, mouseParent);
+        // Undo the widget rotation for the body hit test.
+        Vec2 local = mouseParent;
+        if (hasMouseParent && angle != 0.0f) {
+            const Vec2 center = localRect.center();
+            const Vec2 d = mouseParent - center;
+            const f32 c = std::cos(-angle);
+            const f32 s = std::sin(-angle);
+            local = center + Vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+        }
+        const bool bodyHover =
+            hasMouseParent && local.x >= localRect.min.x &&
+            local.x <= localRect.max.x && local.y >= localRect.min.y &&
+            local.y <= localRect.max.y;
+
+        gizmo.hoverResizeHandle =
+            bestHandle >= 0 ? bestHandle : (bodyHover ? -2 : -1);
+        gizmo.hovered = bestHandle >= 0 || bodyHover;
+
+        if (gizmo.hovered && hasMouseParent &&
+            ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            GizmoUIDrag& drag = gizmo.dragUI;
+            drag.active = true;
+            drag.handle = bestHandle;
+            drag.target = target;
+            drag.startRect = *rect;
+            drag.startParentSize = space.parentSize;
+            drag.startMouse = mouseParent;
+        }
+    }
+
+    draw_ui_2d_gizmo(drawList, handles,
+                     gizmo.dragUI.active
+                         ? (gizmo.dragUI.handle >= 0 ? gizmo.dragUI.handle : -2)
+                         : gizmo.hoverResizeHandle);
+    return gizmo.hovered || gizmo.dragUI.active;
+}
+
 // Select tool in 2D mode: draw resize handles around a single selected sprite
 // and let the user drag them. Other tools keep their usual behaviour.
 bool gizmo_draw_select_2d(GizmoState& gizmo,
@@ -861,7 +1208,9 @@ bool gizmo_draw_select_2d(GizmoState& gizmo,
     ImDrawList* drawList = ImGui::GetWindowDrawList();
 
     entt::entity target = entt::null;
-    if (gizmo.resize2D.active) {
+    if (gizmo.dragUI.active) {
+        target = gizmo.dragUI.target;
+    } else if (gizmo.resize2D.active) {
         target = gizmo.resize2D.target;
     } else if (scene.selection().size() == 1) {
         target = *scene.selection().begin();
@@ -869,8 +1218,25 @@ bool gizmo_draw_select_2d(GizmoState& gizmo,
 
     if (target == entt::null || !scene.registry().valid(target)) {
         gizmo.resize2D.active = false;
+        gizmo.dragUI.active = false;
         return false;
     }
+
+    // UI widgets are edited through their RectTransform rect handles.
+    if (scene.registry().any_of<RectTransform>(target)) {
+        // Children of a LayoutGroup are positioned by the container; their
+        // rect cannot be dragged freely.
+        if (ui_is_controlled_by_layout(scene.registry(), target)) {
+            gizmo.dragUI.active = false;
+            gizmo.resize2D.active = false;
+            return false;
+        }
+        gizmo.resize2D.active = false;
+        return gizmo_draw_ui_2d(gizmo, scene, viewProj, viewportMin,
+                                viewportSize, viewportHovered, blocked, target);
+    }
+
+    gizmo.dragUI.active = false;
 
     const SpriteRenderer* sprite =
         scene.registry().try_get<SpriteRenderer>(target);
@@ -959,6 +1325,16 @@ bool gizmo_draw(GizmoState& gizmo,
     gizmo.hovered = false;
     gizmo.hoverAxis = -1;
 
+    // In 2D, UI widgets are edited with rect handles for every tool except
+    // rotate: moving/scaling the Transform would not change the UI layout.
+    if (twoD && gizmo.tool != EditorTool::Rotate &&
+        scene.selection().size() == 1 &&
+        scene.registry().any_of<RectTransform>(*scene.selection().begin())) {
+        gizmo.drag.active = false;
+        return gizmo_draw_select_2d(gizmo, scene, viewProj, viewportMin,
+                                    viewportSize, viewportHovered, blocked);
+    }
+
     if (gizmo.tool == EditorTool::Select) {
         gizmo.drag.active = false;
         if (twoD) {
@@ -971,11 +1347,13 @@ bool gizmo_draw(GizmoState& gizmo,
                                         blocked);
         }
         gizmo.resize2D.active = false;
+        gizmo.dragUI.active = false;
         gizmo.hoverResizeHandle = -1;
         return false;
     }
 
     gizmo.resize2D.active = false;
+    gizmo.dragUI.active = false;
     gizmo.hoverResizeHandle = -1;
 
     if (scene.selection().empty()) {
