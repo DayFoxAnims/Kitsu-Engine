@@ -43,6 +43,8 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <cstdio>
+
 
 
 #include <algorithm>
@@ -593,13 +595,19 @@ void draw_hierarchy_node(Scene& scene,
 
     const char* iconKey = "item_object";
 
-    if (scene.registry().any_of<CameraComponent>(entity)) {
+    const entt::registry& iconRegistry = scene.registry();
+
+    if (iconRegistry.any_of<CanvasComponent>(entity)) {
+
+        iconKey = "item_canvas";
+
+    } else if (iconRegistry.any_of<CameraComponent>(entity)) {
 
         iconKey = "item_camera";
 
     } else if (const LightComponent* light =
 
-                   scene.registry().try_get<LightComponent>(entity)) {
+                   iconRegistry.try_get<LightComponent>(entity)) {
 
         switch (light->type) {
 
@@ -610,6 +618,54 @@ void draw_hierarchy_node(Scene& scene,
         case LightType::Spot: iconKey = "lamp"; break;
 
         }
+
+    } else if (iconRegistry.any_of<UIInputField>(entity)) {
+
+        iconKey = "item_inputbox";
+
+    } else if (iconRegistry.any_of<UIDropdown>(entity)) {
+
+        iconKey = "item_dropdown";
+
+    } else if (iconRegistry.any_of<UICheckbox>(entity)) {
+
+        iconKey = "item_checkbox";
+
+    } else if (iconRegistry.any_of<UIToggle>(entity)) {
+
+        iconKey = "item_toggle";
+
+    } else if (iconRegistry.any_of<UILabel>(entity)) {
+
+        iconKey = "item_label";
+
+    } else if (iconRegistry.any_of<UITabBar>(entity)) {
+
+        iconKey = "item_tabs";
+
+    } else if (iconRegistry.any_of<UIRadioGroup>(entity)) {
+
+        iconKey = "item_radio";
+
+    } else if (const LayoutGroup* layout =
+
+                   iconRegistry.try_get<LayoutGroup>(entity)) {
+
+        switch (layout->type) {
+
+        case LayoutGroupType::HBox: iconKey = "item_hbox"; break;
+
+        case LayoutGroupType::VBox: iconKey = "item_vbox"; break;
+
+        case LayoutGroupType::Grid: iconKey = "item_gridbox"; break;
+
+        case LayoutGroupType::Margin: iconKey = "item_layout"; break;
+
+        }
+
+    } else if (iconRegistry.any_of<RectTransform>(entity)) {
+
+        iconKey = "item_layout";
 
     }
 
@@ -1165,6 +1221,40 @@ std::vector<std::string> available_components(const Scene& scene) {
 
     bool allLayoutGroup = true;
 
+    bool allImage = true;
+
+    bool allLabel = true;
+
+    bool allMask = true;
+
+    bool allButton = true;
+
+    bool allCheckbox = true;
+
+    bool allToggle = true;
+
+    bool allSlider = true;
+
+    bool allProgress = true;
+
+    bool allCanvasGroup = true;
+
+    bool allLayoutElement = true;
+
+    bool allScrollView = true;
+
+    bool allScrollbar = true;
+
+    bool allInputField = true;
+
+    bool allDropdown = true;
+
+    bool allTabBar = true;
+
+    bool allTooltip = true;
+
+    bool allRadio = true;
+
 
 
     for (entt::entity entity : selection) {
@@ -1191,6 +1281,40 @@ std::vector<std::string> available_components(const Scene& scene) {
 
         allLayoutGroup = allLayoutGroup && registry.any_of<LayoutGroup>(entity);
 
+        allImage = allImage && registry.any_of<UIImage>(entity);
+
+        allLabel = allLabel && registry.any_of<UILabel>(entity);
+
+        allMask = allMask && registry.any_of<UIMask>(entity);
+
+        allButton = allButton && registry.any_of<UIButton>(entity);
+
+        allCheckbox = allCheckbox && registry.any_of<UICheckbox>(entity);
+
+        allToggle = allToggle && registry.any_of<UIToggle>(entity);
+
+        allSlider = allSlider && registry.any_of<UISlider>(entity);
+
+        allProgress = allProgress && registry.any_of<UIProgressBar>(entity);
+
+        allCanvasGroup = allCanvasGroup && registry.any_of<UICanvasGroup>(entity);
+
+        allLayoutElement = allLayoutElement && registry.any_of<UILayoutElement>(entity);
+
+        allScrollView = allScrollView && registry.any_of<UIScrollView>(entity);
+
+        allScrollbar = allScrollbar && registry.any_of<UIScrollbar>(entity);
+
+        allInputField = allInputField && registry.any_of<UIInputField>(entity);
+
+        allDropdown = allDropdown && registry.any_of<UIDropdown>(entity);
+
+        allTabBar = allTabBar && registry.any_of<UITabBar>(entity);
+
+        allTooltip = allTooltip && registry.any_of<UITooltip>(entity);
+
+        allRadio = allRadio && registry.any_of<UIRadioGroup>(entity);
+
     }
 
 
@@ -1204,6 +1328,40 @@ std::vector<std::string> available_components(const Scene& scene) {
     if (allRect) components.push_back("RectTransform");
 
     if (allPanel) components.push_back("UIPanel");
+
+    if (allImage) components.push_back("UIImage");
+
+    if (allLabel) components.push_back("UILabel");
+
+    if (allMask) components.push_back("UIMask");
+
+    if (allButton) components.push_back("UIButton");
+
+    if (allCheckbox) components.push_back("UICheckbox");
+
+    if (allToggle) components.push_back("UIToggle");
+
+    if (allSlider) components.push_back("UISlider");
+
+    if (allProgress) components.push_back("UIProgressBar");
+
+    if (allCanvasGroup) components.push_back("UICanvasGroup");
+
+    if (allLayoutElement) components.push_back("UILayoutElement");
+
+    if (allScrollView) components.push_back("UIScrollView");
+
+    if (allScrollbar) components.push_back("UIScrollbar");
+
+    if (allInputField) components.push_back("UIInputField");
+
+    if (allDropdown) components.push_back("UIDropdown");
+
+    if (allTabBar) components.push_back("UITabBar");
+
+    if (allTooltip) components.push_back("UITooltip");
+
+    if (allRadio) components.push_back("UIRadioGroup");
 
     if (allLayoutGroup) components.push_back("LayoutGroup");
 
@@ -4033,7 +4191,81 @@ void draw_camera_component(Scene& scene) {
 
 
 
-void draw_canvas_component(Scene& scene) {
+// Recursively applies theme tokens to the UI widgets of a hierarchy.
+void apply_theme_to_ui_tree(entt::registry& registry, entt::entity entity,
+                            const UITheme& theme) {
+    if (!registry.valid(entity)) return;
+    if (UIPanel* panel = registry.try_get<UIPanel>(entity)) {
+        panel->background.tint = theme.surface;
+        panel->borderColor = theme.border;
+        panel->cornerRadius = theme.cornerRadius;
+        panel->borderWidth = theme.borderWidth;
+    }
+    if (UILabel* label = registry.try_get<UILabel>(entity)) {
+        label->text.color = theme.text;
+    }
+    if (UIButton* button = registry.try_get<UIButton>(entity)) {
+        button->normal.tint = theme.surfaceRaised;
+        button->hovered.tint = Vec4(
+            std::min(theme.surfaceRaised.x + 0.055f, 1.0f),
+            std::min(theme.surfaceRaised.y + 0.063f, 1.0f),
+            std::min(theme.surfaceRaised.z + 0.075f, 1.0f), 1.0f);
+        button->pressed.tint = theme.accentPressed;
+        button->disabled.tint =
+            Vec4(theme.surface.x, theme.surface.y, theme.surface.z, 0.7f);
+        button->textColor = theme.text;
+    }
+    if (UICheckbox* checkbox = registry.try_get<UICheckbox>(entity)) {
+        checkbox->textColor = theme.text;
+        checkbox->boxColor = theme.surfaceRaised;
+        checkbox->borderColor = theme.border;
+        checkbox->checkColor = theme.accent;
+    }
+    if (UIToggle* toggle = registry.try_get<UIToggle>(entity)) {
+        toggle->trackOn = theme.accent;
+        toggle->trackOff = theme.surfaceRaised;
+    }
+    if (UISlider* slider = registry.try_get<UISlider>(entity)) {
+        slider->fillColor = theme.accent;
+        slider->trackColor = theme.surfaceRaised;
+    }
+    if (UIProgressBar* bar = registry.try_get<UIProgressBar>(entity)) {
+        bar->fillColor = theme.accent;
+        bar->backgroundColor = theme.surfaceRaised;
+    }
+    if (UIInputField* field = registry.try_get<UIInputField>(entity)) {
+        field->backgroundColor = theme.surfaceRaised;
+        field->borderColor = theme.border;
+        field->textColor = theme.text;
+        field->placeholderColor = theme.textMuted;
+        field->caretColor = theme.accent;
+    }
+    if (UIDropdown* dropdown = registry.try_get<UIDropdown>(entity)) {
+        dropdown->backgroundColor = theme.surfaceRaised;
+        dropdown->textColor = theme.text;
+        dropdown->highlightColor = theme.accent;
+    }
+    if (UITabBar* tabs = registry.try_get<UITabBar>(entity)) {
+        tabs->backgroundColor = theme.surface;
+        tabs->selectedColor = theme.accent;
+        tabs->textColor = theme.textMuted;
+    }
+    if (UIRadioGroup* radio = registry.try_get<UIRadioGroup>(entity)) {
+        radio->markColor = theme.accent;
+        radio->textColor = theme.text;
+    }
+    if (UITooltip* tooltip = registry.try_get<UITooltip>(entity)) {
+        tooltip->backgroundColor = theme.surfaceRaised;
+        tooltip->textColor = theme.text;
+    }
+    if (const Hierarchy* hierarchy = registry.try_get<Hierarchy>(entity)) {
+        for (entt::entity child : hierarchy->children) {
+            apply_theme_to_ui_tree(registry, child, theme);
+        }
+    }
+}
+
+void draw_canvas_component(Scene& scene, EditorUI& ui) {
 
     const std::vector<entt::entity>& selection = scene.selection();
 
@@ -4043,11 +4275,15 @@ void draw_canvas_component(Scene& scene) {
 
     CanvasComponent* primary = nullptr;
 
+    entt::entity primaryEntity = entt::null;
+
     for (entt::entity entity : selection) {
 
         if (auto* canvas = registry.try_get<CanvasComponent>(entity)) {
 
             primary = canvas;
+
+            primaryEntity = entity;
 
             break;
 
@@ -4081,11 +4317,13 @@ void draw_canvas_component(Scene& scene) {
 
 
 
-    const char* scaleModes[] = {"Constant Pixel Size", "Scale With Screen Size"};
+    const char* scaleModes[] = {"Constant Pixel Size", "Scale With Screen Size",
+
+                                "Constant Physical Size"};
 
     int scaleMode = (int)primary->scaleMode;
 
-    if (ImGui::Combo("UI Scale Mode", &scaleMode, scaleModes, 2)) {
+    if (ImGui::Combo("UI Scale Mode", &scaleMode, scaleModes, 3)) {
 
         for (entt::entity entity : selection) {
 
@@ -4099,9 +4337,28 @@ void draw_canvas_component(Scene& scene) {
 
     }
 
+    const auto apply_canvas = [&](auto&& setter) {
+        for (entt::entity entity : selection) {
+            if (auto* canvas = registry.try_get<CanvasComponent>(entity)) {
+                setter(*canvas);
+            }
+        }
+        setter(*primary);
+    };
 
+    ImGui::SeparatorText("Escalado de pantalla");
 
-    if (primary->scaleMode == CanvasScaleMode::ScaleWithScreenSize) {
+    if (primary->scaleMode == CanvasScaleMode::ConstantPixelSize) {
+
+        f32 scaleFactor = primary->scaleFactor;
+
+        if (ImGui::DragFloat("Scale Factor", &scaleFactor, 0.01f, 0.01f, 100.0f)) {
+            apply_canvas([&](CanvasComponent& c) { c.scaleFactor = scaleFactor; });
+        }
+
+        ImGui::TextDisabled("El canvas mantiene su tamano en pixeles sea cual sea la pantalla.");
+
+    } else if (primary->scaleMode == CanvasScaleMode::ScaleWithScreenSize) {
 
         Vec2 reference = primary->referenceResolution;
 
@@ -4111,32 +4368,64 @@ void draw_canvas_component(Scene& scene) {
 
             reference = glm::max(reference, Vec2(1.0f));
 
-            for (entt::entity entity : selection) {
-
-                if (auto* canvas = registry.try_get<CanvasComponent>(entity))
-
-                    canvas->referenceResolution = reference;
-
-            }
-
-            primary->referenceResolution = reference;
+            apply_canvas([&](CanvasComponent& c) { c.referenceResolution = reference; });
 
         }
 
-        f32 match = primary->matchWidthOrHeight;
+        const char* matchModes[] = {"Match Width Or Height", "Expand", "Shrink"};
 
-        if (ImGui::SliderFloat("Match Width/Height", &match, 0.0f, 1.0f)) {
+        int matchMode = (int)primary->screenMatchMode;
 
-            for (entt::entity entity : selection) {
+        if (ImGui::Combo("Screen Match Mode", &matchMode, matchModes, 3)) {
+            apply_canvas([&](CanvasComponent& c) { c.screenMatchMode = (CanvasScreenMatchMode)matchMode; });
+        }
 
-                if (auto* canvas = registry.try_get<CanvasComponent>(entity))
+        if (primary->screenMatchMode == CanvasScreenMatchMode::MatchWidthOrHeight) {
 
-                    canvas->matchWidthOrHeight = match;
+            f32 match = primary->matchWidthOrHeight;
 
+            if (ImGui::SliderFloat("Match Width/Height", &match, 0.0f, 1.0f)) {
+                apply_canvas([&](CanvasComponent& c) { c.matchWidthOrHeight = match; });
             }
 
-            primary->matchWidthOrHeight = match;
+        } else if (primary->screenMatchMode == CanvasScreenMatchMode::Expand) {
 
+            ImGui::TextDisabled("El canvas nunca es menor que la resolucion de referencia.");
+
+        } else {
+
+            ImGui::TextDisabled("El canvas nunca es mayor que la resolucion de referencia.");
+
+        }
+
+    } else {
+
+        f32 dpi = primary->fallbackScreenDPI;
+
+        if (ImGui::DragFloat("Fallback Screen DPI", &dpi, 0.5f, 1.0f, 1000.0f)) {
+            apply_canvas([&](CanvasComponent& c) { c.fallbackScreenDPI = dpi; });
+        }
+
+        const char* units[] = {"Centimetros", "Milimetros", "Pulgadas",
+
+                               "Puntos", "Picas"};
+
+        int unit = (int)primary->physicalUnit;
+
+        if (ImGui::Combo("Physical Unit", &unit, units, 5)) {
+            apply_canvas([&](CanvasComponent& c) { c.physicalUnit = (CanvasPhysicalUnit)unit; });
+        }
+
+        ImGui::TextDisabled("El canvas se mide en unidades fisicas (1 unidad = 1 unidad fisica).");
+
+    }
+
+    if (primary->scaleMode != CanvasScaleMode::ConstantPixelSize) {
+
+        f32 refPPU = primary->referencePixelsPerUnit;
+
+        if (ImGui::DragFloat("Reference Pixels Per Unit", &refPPU, 1.0f, 1.0f, 1000.0f)) {
+            apply_canvas([&](CanvasComponent& c) { c.referencePixelsPerUnit = refPPU; });
         }
 
     }
@@ -4285,6 +4574,108 @@ void draw_canvas_component(Scene& scene) {
 
         primary->backgroundColor = background;
 
+    }
+
+    char themePath[512];
+    std::snprintf(themePath, sizeof(themePath), "%s", primary->themePath.c_str());
+    if (ImGui::InputTextWithHint("Tema UI", ".ktheme (vacio = Dark Fox)",
+                                themePath, sizeof(themePath))) {
+        for (entt::entity entity : selection) {
+            if (auto* canvas = registry.try_get<CanvasComponent>(entity))
+                canvas->themePath = themePath;
+        }
+        primary->themePath = themePath;
+    }
+
+    if (ImGui::Button("Editar tema...")) {
+        ui.themeEditor = ui_theme_dark_fox();
+        if (!primary->themePath.empty()) {
+            ui_theme_load(primary->themePath, ui.themeEditor);
+        }
+        ui.themeEditorPath = primary->themePath.empty()
+                                 ? std::string("assets/themes/darkfox.ktheme")
+                                 : primary->themePath;
+        ImGui::OpenPopup("##theme_editor");
+    }
+    if (ImGui::BeginPopup("##theme_editor")) {
+        ImGui::TextUnformatted("Tema UI");
+        ImGui::Separator();
+        if (ImGui::TreeNode("Paleta")) {
+            ImGui::ColorEdit4("Fondo", &ui.themeEditor.background.x);
+            ImGui::ColorEdit4("Superficie", &ui.themeEditor.surface.x);
+            ImGui::ColorEdit4("Superficie elevada", &ui.themeEditor.surfaceRaised.x);
+            ImGui::ColorEdit4("Borde", &ui.themeEditor.border.x);
+            ImGui::ColorEdit4("Texto", &ui.themeEditor.text.x);
+            ImGui::ColorEdit4("Texto suave", &ui.themeEditor.textMuted.x);
+            ImGui::ColorEdit4("Acento", &ui.themeEditor.accent.x);
+            ImGui::ColorEdit4("Acento hover", &ui.themeEditor.accentHover.x);
+            ImGui::ColorEdit4("Acento pressed", &ui.themeEditor.accentPressed.x);
+            ImGui::ColorEdit4("Peligro", &ui.themeEditor.danger.x);
+            ImGui::ColorEdit4("Exito", &ui.themeEditor.success.x);
+            ImGui::TreePop();
+        }
+        if (ImGui::TreeNode("Metricas")) {
+            ImGui::DragFloat("Radio", &ui.themeEditor.cornerRadius, 0.1f, 0.0f, 64.0f);
+            ImGui::DragFloat("Radio boton", &ui.themeEditor.buttonRadius, 0.1f, 0.0f, 64.0f);
+            ImGui::DragFloat("Borde", &ui.themeEditor.borderWidth, 0.05f, 0.0f, 16.0f);
+            ImGui::DragFloat("Alto control", &ui.themeEditor.controlHeight, 0.2f, 8.0f, 256.0f);
+            ImGui::DragFloat("Fuente", &ui.themeEditor.fontSize, 0.1f, 6.0f, 200.0f);
+            ImGui::DragFloat("Espaciado", &ui.themeEditor.spacing, 0.1f, 0.0f, 128.0f);
+            ImGui::DragFloat("Padding", &ui.themeEditor.padding, 0.1f, 0.0f, 128.0f);
+            ImGui::TreePop();
+        }
+        char fontPath[512];
+        std::snprintf(fontPath, sizeof(fontPath), "%s", ui.themeEditor.fontPath.c_str());
+        if (ImGui::InputText("Fuente", fontPath, sizeof(fontPath))) {
+            ui.themeEditor.fontPath = fontPath;
+        }
+        char themeFilePath[512];
+        std::snprintf(themeFilePath, sizeof(themeFilePath), "%s", ui.themeEditorPath.c_str());
+        if (ImGui::InputText("Archivo .ktheme", themeFilePath, sizeof(themeFilePath))) {
+            ui.themeEditorPath = themeFilePath;
+        }
+
+        if (ImGui::Button("Crear archivo")) {
+            if (ui.themeEditorPath.empty()) {
+                ui.themeEditorPath = "assets/themes/darkfox.ktheme";
+            }
+            if (ui_theme_save(ui.themeEditorPath, ui.themeEditor)) {
+                for (entt::entity entity : selection) {
+                    if (auto* canvas =
+                            registry.try_get<CanvasComponent>(entity)) {
+                        canvas->themePath = ui.themeEditorPath;
+                    }
+                }
+                primary->themePath = ui.themeEditorPath;
+            }
+        }
+        ImGui::SameLine();
+
+        if (ImGui::Button("Guardar")) {
+            if (!ui.themeEditorPath.empty() &&
+                ui_theme_save(ui.themeEditorPath, ui.themeEditor)) {
+                for (entt::entity entity : selection) {
+                    if (auto* canvas = registry.try_get<CanvasComponent>(entity)) {
+                        canvas->themePath = ui.themeEditorPath;
+                    }
+                }
+                primary->themePath = ui.themeEditorPath;
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cargar")) {
+            ui_theme_load(ui.themeEditorPath, ui.themeEditor);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Dark Fox")) {
+            ui.themeEditor = ui_theme_dark_fox();
+        }
+        if (ImGui::Button("Aplicar a esta jerarquia")) {
+            apply_theme_to_ui_tree(registry, primaryEntity, ui.themeEditor);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cerrar")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
     }
 
     ImGui::TextDisabled("Overlay/Camera se dibujan en la vista de Juego y runtime.");
@@ -4463,7 +4854,682 @@ void draw_layout_group_component(Scene& scene) {
     }
 }
 
-void draw_ui_panel_component(Scene& scene) {
+// Shared sprite/background editor used by panels, images and buttons.
+bool draw_ui_sprite_editor(EditorUI& ui, const char* id, UISprite& sprite,
+                           bool sandbox, const char* title = nullptr) {
+
+    bool changed = false;
+
+    ImGui::PushID(id);
+
+
+
+    ImGui::SeparatorText(title != nullptr ? title : "Imagen");
+
+    const std::string fileName =
+        sprite.texturePath.empty()
+            ? std::string("(sin textura)")
+            : std::filesystem::path(sprite.texturePath).filename().string();
+
+    char display[512];
+
+    std::snprintf(display, sizeof(display), "%s", fileName.c_str());
+
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 62.0f);
+
+    ImGui::InputText("##texture", display, sizeof(display),
+                     ImGuiInputTextFlags_ReadOnly);
+
+    if (!sandbox && ImGui::BeginDragDropTarget()) {
+
+        if (const ImGuiPayload* payload =
+                ImGui::AcceptDragDropPayload("ASSET_PATH")) {
+
+            std::string dropped(
+                (const char*)payload->Data,
+                payload->DataSize ? payload->DataSize - 1 : 0);
+
+            if (is_texture_path(dropped)) {
+                sprite.texturePath = dropped;
+                changed = true;
+            }
+
+        }
+
+        if (const ImGuiPayload* payload =
+                ImGui::AcceptDragDropPayload("KITSU_ASSET_PATHS")) {
+
+            const size_t count = payload->DataSize / sizeof(std::filesystem::path);
+
+            const auto* paths = (const std::filesystem::path*)payload->Data;
+
+            for (size_t k = 0; k < count; ++k) {
+
+                if (is_texture_path(paths[k])) {
+
+                    sprite.texturePath = make_project_relative_asset_path(
+                        paths[k], ui.assetRoot);
+
+                    changed = true;
+
+                    break;
+
+                }
+
+            }
+
+        }
+
+        ImGui::EndDragDropTarget();
+
+    }
+
+    ImGui::SameLine();
+
+    if (ImGui::Button("...##pick")) {
+
+        const std::string picked = pick_system_file(
+            "Seleccionar textura de UI", "Imagenes",
+            "*.png *.jpg *.jpeg *.tga *.bmp *.psd");
+
+        if (!picked.empty()) {
+
+            sprite.texturePath = make_project_relative_asset_path(
+                std::filesystem::path(picked), ui.assetRoot);
+
+            changed = true;
+
+        }
+
+    }
+
+    ImGui::SameLine();
+
+    if (ImGui::Button("X##clear")) {
+        sprite.texturePath.clear();
+        changed = true;
+    }
+
+    ImGui::SameLine();
+
+    ImGui::TextUnformatted("Textura");
+
+    if (!sprite.texturePath.empty()) {
+
+        ImGui::TextDisabled("%s", sprite.texturePath.c_str());
+
+    } else {
+
+        ImGui::TextDisabled(
+            "Sin textura: se dibuja un rectangulo con el tinte.");
+
+    }
+
+    changed |= ImGui::ColorEdit4("Tinte", &sprite.tint.x);
+
+    if (!sprite.has_texture()) {
+        ImGui::PopID();
+        return changed;
+    }
+
+    ImGui::SeparatorText("Mapeo");
+
+    const char* drawTypes[] = {"Simple", "Sliced (9)", "Tiled", "Filled"};
+
+    int drawType = (int)sprite.drawType;
+
+    if (ImGui::Combo("Tipo de dibujo", &drawType, drawTypes, 4)) {
+        sprite.drawType = (UIDrawType)drawType;
+        changed = true;
+    }
+
+    const char* filters[] = {"Point", "Bilinear", "Trilinear"};
+
+    int filter = (int)sprite.filter;
+
+    if (ImGui::Combo("Filtro", &filter, filters, 3)) {
+        sprite.filter = (TextureFilter)filter;
+        changed = true;
+    }
+
+    const char* wraps[] = {"Repeat", "Clamp", "Mirror"};
+
+    int wrap = (int)sprite.wrap;
+
+    if (ImGui::Combo("Wrap", &wrap, wraps, 3)) {
+        sprite.wrap = (TextureWrap)wrap;
+        changed = true;
+    }
+
+    changed |= ImGui::Checkbox("Mantener aspecto", &sprite.preserveAspect);
+
+    if (sprite.drawType == UIDrawType::Sliced) {
+
+        ImGui::SeparatorText("9-slice");
+
+        changed |= ImGui::DragFloat4("Bordes L,R,T,B", &sprite.borderLeft,
+                                     0.5f, 0.0f, 4096.0f);
+
+        changed |= ImGui::Checkbox("Rellenar centro", &sprite.fillCenter);
+
+    }
+
+    if (sprite.drawType == UIDrawType::Filled) {
+
+        ImGui::SeparatorText("Relleno");
+
+        changed |= ImGui::SliderFloat("Cantidad", &sprite.fillAmount, 0.0f,
+                                      1.0f);
+
+        const char* dirs[] = {"Horizontal", "Vertical", "Radial 90",
+                              "Radial 180", "Radial 360"};
+
+        int direction = (int)sprite.fillDirection;
+
+        if (ImGui::Combo("Direccion", &direction, dirs, 5)) {
+            sprite.fillDirection = (UIFillDirection)direction;
+            changed = true;
+        }
+
+    }
+
+    if (sprite.drawType == UIDrawType::Tiled) {
+
+        ImGui::TextDisabled(
+            "Se repite a su tamano original, recortando los bordes.");
+
+    }
+
+    ImGui::SeparatorText("Region UV");
+
+    changed |= ImGui::DragFloat4("UV x,y,w,h", &sprite.uvRect.x, 0.001f,
+                                 0.0f, 1.0f);
+
+    ImGui::PopID();
+
+    return changed;
+}
+
+void draw_ui_image_component(Scene& scene, EditorUI& ui, bool sandbox) {
+
+    const std::vector<entt::entity>& selection = scene.selection();
+
+    entt::registry& registry = scene.registry();
+
+    UIImage* primary = nullptr;
+
+    for (entt::entity entity : selection) {
+        if (auto* image = registry.try_get<UIImage>(entity)) {
+            primary = image;
+            break;
+        }
+    }
+
+    if (primary == nullptr) return;
+
+    UISprite sprite = primary->sprite;
+
+    if (draw_ui_sprite_editor(ui, "uiimage", sprite, sandbox)) {
+        for (entt::entity entity : selection) {
+            if (auto* image = registry.try_get<UIImage>(entity)) {
+                image->sprite = sprite;
+            }
+        }
+        primary->sprite = sprite;
+    }
+
+    bool raycast = primary->raycastTarget;
+
+    if (ImGui::Checkbox("Raycast Target", &raycast)) {
+        for (entt::entity entity : selection) {
+            if (auto* image = registry.try_get<UIImage>(entity)) {
+                image->raycastTarget = raycast;
+            }
+        }
+        primary->raycastTarget = raycast;
+    }
+}
+
+void draw_ui_label_component(Scene& scene) {
+
+    const std::vector<entt::entity>& selection = scene.selection();
+
+    entt::registry& registry = scene.registry();
+
+    UILabel* primary = nullptr;
+
+    for (entt::entity entity : selection) {
+        if (auto* label = registry.try_get<UILabel>(entity)) {
+            primary = label;
+            break;
+        }
+    }
+
+    if (primary == nullptr) return;
+
+    UITextStyle style = primary->text;
+
+    char buffer[1024];
+
+    std::snprintf(buffer, sizeof(buffer), "%s", style.text.c_str());
+
+    bool changed = false;
+
+    if (ImGui::InputTextMultiline("Texto", buffer, sizeof(buffer),
+                                 ImVec2(-1.0f, 60.0f))) {
+        style.text = buffer;
+        changed = true;
+    }
+
+    char fontPath[512];
+
+    std::snprintf(fontPath, sizeof(fontPath), "%s", style.fontPath.c_str());
+
+    if (ImGui::InputTextWithHint("Fuente", "vacio = fuente del tema", fontPath,
+                                sizeof(fontPath))) {
+        style.fontPath = fontPath;
+        changed = true;
+    }
+
+    changed |= ImGui::DragFloat("Tamano", &style.fontSize, 0.25f, 1.0f,
+                               512.0f);
+
+    changed |= ImGui::ColorEdit4("Color", &style.color.x);
+
+    const char* aligns[] = {"Izquierda", "Centro", "Derecha"};
+
+    int align = (int)style.align;
+
+    if (ImGui::Combo("Alineacion", &align, aligns, 3)) {
+        style.align = (UITextAlign)align;
+        changed = true;
+    }
+
+    const char* valigns[] = {"Arriba", "Medio", "Abajo"};
+
+    int valign = (int)style.verticalAlign;
+
+    if (ImGui::Combo("Alineacion V", &valign, valigns, 3)) {
+        style.verticalAlign = (UIVerticalAlign)valign;
+        changed = true;
+    }
+
+    changed |= ImGui::Checkbox("Ajustar linea", &style.wordWrap);
+
+    changed |= ImGui::DragFloat("Interlineado", &style.lineSpacing, 0.01f,
+                               0.1f, 4.0f);
+
+    changed |= ImGui::Checkbox("Ajustar tamano (best fit)", &style.bestFit);
+
+    if (style.bestFit) {
+
+        changed |= ImGui::DragFloat("Tamano minimo", &style.minFontSize, 0.1f,
+                                   1.0f, 512.0f);
+
+        changed |= ImGui::DragFloat("Tamano maximo", &style.maxFontSize, 0.1f,
+                                   1.0f, 512.0f);
+
+    }
+
+    if (changed) {
+        for (entt::entity entity : selection) {
+            if (auto* label = registry.try_get<UILabel>(entity)) {
+                label->text = style;
+            }
+        }
+        primary->text = style;
+    }
+
+    bool raycast = primary->raycastTarget;
+
+    if (ImGui::Checkbox("Raycast Target", &raycast)) {
+        for (entt::entity entity : selection) {
+            if (auto* label = registry.try_get<UILabel>(entity)) {
+                label->raycastTarget = raycast;
+            }
+        }
+        primary->raycastTarget = raycast;
+    }
+}
+
+void draw_ui_mask_component(Scene& scene) {
+
+    const std::vector<entt::entity>& selection = scene.selection();
+
+    entt::registry& registry = scene.registry();
+
+    UIMask* primary = nullptr;
+
+    for (entt::entity entity : selection) {
+        if (auto* mask = registry.try_get<UIMask>(entity)) {
+            primary = mask;
+            break;
+        }
+    }
+
+    if (primary == nullptr) return;
+
+    bool show = primary->showMaskGraphic;
+
+    if (ImGui::Checkbox("Mostrar grafico de mascara", &show)) {
+        for (entt::entity entity : selection) {
+            if (auto* mask = registry.try_get<UIMask>(entity)) {
+                mask->showMaskGraphic = show;
+            }
+        }
+        primary->showMaskGraphic = show;
+    }
+
+    ImGui::TextDisabled("Recorta a los hijos al rect de esta entidad.");
+}
+
+// Runs `edit` on a copy of the first selected component of type T and, when it
+// reports a change, writes the copy back to every selected entity that has T.
+template <typename T, typename Fn>
+void edit_selected_component(Scene& scene, Fn&& edit) {
+    const std::vector<entt::entity>& selection = scene.selection();
+    entt::registry& registry = scene.registry();
+    T* primary = nullptr;
+    for (entt::entity entity : selection) {
+        if (auto* component = registry.try_get<T>(entity)) {
+            primary = component;
+            break;
+        }
+    }
+    if (primary == nullptr) return;
+    T value = *primary;
+    if (!edit(value)) return;
+    for (entt::entity entity : selection) {
+        if (auto* component = registry.try_get<T>(entity)) *component = value;
+    }
+    *primary = value;
+}
+
+void draw_ui_button_component(Scene& scene, EditorUI& ui, bool sandbox) {
+    edit_selected_component<UIButton>(scene, [&](UIButton& button) {
+        bool changed = false;
+        changed |= draw_ui_sprite_editor(ui, "btn_normal", button.normal, sandbox, "Fondo normal");
+        changed |= draw_ui_sprite_editor(ui, "btn_hover", button.hovered, sandbox, "Fondo hover");
+        changed |= draw_ui_sprite_editor(ui, "btn_pressed", button.pressed, sandbox, "Fondo presionado");
+        changed |= draw_ui_sprite_editor(ui, "btn_disabled", button.disabled, sandbox, "Fondo deshabilitado");
+        ImGui::SeparatorText("Texto");
+        char text[256];
+        std::snprintf(text, sizeof(text), "%s", button.text.c_str());
+        if (ImGui::InputText("Texto", text, sizeof(text))) {
+            button.text = text;
+            changed = true;
+        }
+        changed |= ImGui::DragFloat("Tamano texto", &button.fontSize, 0.1f,
+                                   1.0f, 512.0f);
+        changed |= ImGui::ColorEdit4("Color texto", &button.textColor.x);
+        changed |= ImGui::Checkbox("Interactable", &button.interactable);
+        changed |= ImGui::Checkbox("Es toggle", &button.isToggle);
+        if (button.isToggle) {
+            changed |= ImGui::Checkbox("Activado", &button.isOn);
+        }
+        return changed;
+    });
+}
+
+void draw_ui_checkbox_component(Scene& scene) {
+    edit_selected_component<UICheckbox>(scene, [](UICheckbox& checkbox) {
+        bool changed = false;
+        changed |= ImGui::Checkbox("Marcado", &checkbox.checked);
+        char label[256];
+        std::snprintf(label, sizeof(label), "%s", checkbox.label.c_str());
+        if (ImGui::InputText("Etiqueta", label, sizeof(label))) {
+            checkbox.label = label;
+            changed = true;
+        }
+        changed |= ImGui::DragFloat("Tamano texto", &checkbox.fontSize, 0.1f,
+                                   1.0f, 512.0f);
+        changed |= ImGui::DragFloat("Tamano caja", &checkbox.boxSize, 0.1f,
+                                   4.0f, 128.0f);
+        changed |= ImGui::ColorEdit4("Color texto", &checkbox.textColor.x);
+        changed |= ImGui::ColorEdit4("Fondo caja", &checkbox.boxColor.x);
+        changed |= ImGui::ColorEdit4("Borde caja", &checkbox.borderColor.x);
+        changed |= ImGui::ColorEdit4("Marca", &checkbox.checkColor.x);
+        changed |= ImGui::Checkbox("Interactable", &checkbox.interactable);
+        return changed;
+    });
+}
+
+void draw_ui_toggle_component(Scene& scene) {
+    edit_selected_component<UIToggle>(scene, [](UIToggle& toggle) {
+        bool changed = false;
+        changed |= ImGui::Checkbox("Activado", &toggle.on);
+        changed |= ImGui::ColorEdit4("Pista ON", &toggle.trackOn.x);
+        changed |= ImGui::ColorEdit4("Pista OFF", &toggle.trackOff.x);
+        changed |= ImGui::ColorEdit4("Bolita", &toggle.knobColor.x);
+        changed |= ImGui::Checkbox("Interactable", &toggle.interactable);
+        return changed;
+    });
+}
+
+void draw_ui_slider_component(Scene& scene) {
+    edit_selected_component<UISlider>(scene, [](UISlider& slider) {
+        bool changed = false;
+        changed |= ImGui::DragFloat("Valor", &slider.value, 0.01f,
+                                    slider.minValue, slider.maxValue);
+        changed |= ImGui::DragFloat("Minimo", &slider.minValue, 0.01f);
+        changed |= ImGui::DragFloat("Maximo", &slider.maxValue, 0.01f);
+        changed |= ImGui::Checkbox("Numeros enteros", &slider.wholeNumbers);
+        changed |= ImGui::Checkbox("Vertical", &slider.vertical);
+        changed |= ImGui::ColorEdit4("Pista", &slider.trackColor.x);
+        changed |= ImGui::ColorEdit4("Relleno", &slider.fillColor.x);
+        changed |= ImGui::ColorEdit4("Handle", &slider.handleColor.x);
+        changed |= ImGui::Checkbox("Interactable", &slider.interactable);
+        return changed;
+    });
+}
+
+void draw_ui_progress_component(Scene& scene, EditorUI& ui, bool sandbox) {
+    edit_selected_component<UIProgressBar>(scene, [&](UIProgressBar& bar) {
+        bool changed = false;
+        ImGui::SeparatorText("Valor");
+        changed |= ImGui::DragFloat("Valor", &bar.value, 0.01f, bar.minValue,
+                                    bar.maxValue);
+        changed |= ImGui::DragFloat("Minimo", &bar.minValue, 0.01f);
+        changed |= ImGui::DragFloat("Maximo", &bar.maxValue, 0.01f);
+        changed |= ImGui::Checkbox("Vertical", &bar.vertical);
+        changed |= ImGui::ColorEdit4("Fondo color", &bar.backgroundColor.x);
+        changed |= ImGui::ColorEdit4("Relleno color", &bar.fillColor.x);
+        changed |= draw_ui_sprite_editor(ui, "bar_bg", bar.background, sandbox, "Fondo");
+        changed |= draw_ui_sprite_editor(ui, "bar_fill", bar.fill, sandbox, "Relleno");
+        return changed;
+    });
+}
+
+void draw_ui_canvas_group_component(Scene& scene) {
+    edit_selected_component<UICanvasGroup>(scene, [](UICanvasGroup& group) {
+        bool changed = false;
+        changed |= ImGui::SliderFloat("Alpha", &group.alpha, 0.0f, 1.0f);
+        changed |= ImGui::Checkbox("Interactable", &group.interactable);
+        changed |= ImGui::Checkbox("Blocks Raycasts", &group.blocksRaycasts);
+        return changed;
+    });
+}
+
+void draw_ui_layout_element_component(Scene& scene) {
+    edit_selected_component<UILayoutElement>(scene, [](UILayoutElement& element) {
+        bool changed = false;
+        changed |= ImGui::DragFloat2("Tamano minimo", &element.minSize.x, 0.5f,
+                                     0.0f, 8192.0f);
+        changed |= ImGui::DragFloat2("Tamano preferido", &element.preferredSize.x,
+                                     0.5f, -1.0f, 8192.0f);
+        changed |= ImGui::DragFloat("Flexible ancho", &element.flexibleWidth,
+                                    0.05f, -1.0f, 64.0f);
+        changed |= ImGui::DragFloat("Flexible alto", &element.flexibleHeight,
+                                    0.05f, -1.0f, 64.0f);
+        return changed;
+    });
+}
+
+bool draw_string_list_editor(const char* id,
+                             std::vector<std::string>& items,
+                             const char* addLabel) {
+    bool changed = false;
+    ImGui::PushID(id);
+    int removeIndex = -1;
+    for (size_t i = 0; i < items.size(); ++i) {
+        ImGui::PushID((int)i);
+        char buffer[256];
+        std::snprintf(buffer, sizeof(buffer), "%s", items[i].c_str());
+        ImGui::SetNextItemWidth(-52.0f);
+        if (ImGui::InputText("##item", buffer, sizeof(buffer))) {
+            items[i] = buffer;
+            changed = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("X")) {
+            removeIndex = (int)i;
+            changed = true;
+        }
+        ImGui::PopID();
+    }
+    if (removeIndex >= 0) {
+        items.erase(items.begin() + removeIndex);
+    }
+    if (ImGui::SmallButton(addLabel)) {
+        items.push_back("Nuevo");
+        changed = true;
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+void draw_ui_scroll_view_component(Scene& scene) {
+    edit_selected_component<UIScrollView>(scene, [](UIScrollView& scroll) {
+        bool changed = false;
+        changed |= ImGui::Checkbox("Vertical", &scroll.vertical);
+        changed |= ImGui::Checkbox("Horizontal", &scroll.horizontal);
+        changed |= ImGui::DragFloat("Velocidad rueda", &scroll.wheelSpeed, 0.1f,
+                                    0.0f, 1024.0f);
+        changed |= ImGui::Checkbox("Arrastrar con boton central",
+                                  &scroll.dragWithMiddleMouse);
+        ImGui::TextDisabled("Los hijos se recortan con UI Mask en esta entidad.");
+        return changed;
+    });
+}
+
+void draw_ui_scrollbar_component(Scene& scene) {
+    edit_selected_component<UIScrollbar>(scene, [](UIScrollbar& bar) {
+        bool changed = false;
+        changed |= ImGui::Checkbox("Horizontal", &bar.horizontal);
+        changed |= ImGui::SliderFloat("Tamano handle", &bar.size, 0.05f, 1.0f);
+        changed |= ImGui::ColorEdit4("Fondo pista", &bar.trackColor.x);
+        changed |= ImGui::ColorEdit4("Handle", &bar.handleColor.x);
+        changed |= ImGui::ColorEdit4("Handle hover", &bar.handleHoverColor.x);
+        ImGui::TextDisabled("Se sincroniza con el ScrollView padre.");
+        return changed;
+    });
+}
+
+void draw_ui_input_field_component(Scene& scene) {
+    edit_selected_component<UIInputField>(scene, [](UIInputField& field) {
+        bool changed = false;
+        char text[1024];
+        std::snprintf(text, sizeof(text), "%s", field.text.c_str());
+        if (ImGui::InputText("Texto", text, sizeof(text))) {
+            field.text = text;
+            changed = true;
+        }
+        char placeholder[256];
+        std::snprintf(placeholder, sizeof(placeholder), "%s",
+                      field.placeholder.c_str());
+        if (ImGui::InputText("Placeholder", placeholder, sizeof(placeholder))) {
+            field.placeholder = placeholder;
+            changed = true;
+        }
+        changed |= ImGui::DragFloat("Tamano texto", &field.fontSize, 0.1f,
+                                    1.0f, 512.0f);
+        changed |= ImGui::DragInt("Limite caracteres", &field.characterLimit,
+                                  0.1f, 0, 4096);
+        changed |= ImGui::Checkbox("Password", &field.password);
+        changed |= ImGui::Checkbox("Multilinea", &field.multiline);
+        changed |= ImGui::Checkbox("Interactable", &field.interactable);
+        changed |= ImGui::ColorEdit4("Color texto", &field.textColor.x);
+        changed |= ImGui::ColorEdit4("Color placeholder", &field.placeholderColor.x);
+        changed |= ImGui::ColorEdit4("Fondo", &field.backgroundColor.x);
+        changed |= ImGui::ColorEdit4("Borde", &field.borderColor.x);
+        changed |= ImGui::ColorEdit4("Caret", &field.caretColor.x);
+        return changed;
+    });
+}
+
+void draw_ui_dropdown_component(Scene& scene) {
+    edit_selected_component<UIDropdown>(scene, [](UIDropdown& dropdown) {
+        bool changed = false;
+        changed |= draw_string_list_editor("opciones", dropdown.options,
+                                            "Anadir opcion");
+        changed |= ImGui::DragInt("Seleccionado", &dropdown.selected, 0.1f, 0,
+                                  std::max((int)dropdown.options.size() - 1, 0));
+        changed |= ImGui::DragFloat("Alto item", &dropdown.itemHeight, 0.2f,
+                                    8.0f, 128.0f);
+        changed |= ImGui::DragFloat("Tamano texto", &dropdown.fontSize, 0.1f,
+                                    1.0f, 512.0f);
+        changed |= ImGui::ColorEdit4("Fondo", &dropdown.backgroundColor.x);
+        changed |= ImGui::ColorEdit4("Texto", &dropdown.textColor.x);
+        changed |= ImGui::ColorEdit4("Resaltado", &dropdown.highlightColor.x);
+        changed |= ImGui::Checkbox("Interactable", &dropdown.interactable);
+        return changed;
+    });
+}
+
+void draw_ui_tab_bar_component(Scene& scene) {
+    edit_selected_component<UITabBar>(scene, [](UITabBar& bar) {
+        bool changed = false;
+        changed |= draw_string_list_editor("tabs", bar.tabs, "Anadir pestaña");
+        changed |= ImGui::DragInt("Seleccionada", &bar.selected, 0.1f, 0,
+                                  std::max((int)bar.tabs.size() - 1, 0));
+        changed |= ImGui::DragFloat("Tamano texto", &bar.fontSize, 0.1f, 1.0f,
+                                    512.0f);
+        changed |= ImGui::ColorEdit4("Fondo", &bar.backgroundColor.x);
+        changed |= ImGui::ColorEdit4("Seleccionada", &bar.selectedColor.x);
+        changed |= ImGui::ColorEdit4("Texto", &bar.textColor.x);
+        return changed;
+    });
+}
+
+void draw_ui_tooltip_component(Scene& scene) {
+    edit_selected_component<UITooltip>(scene, [](UITooltip& tooltip) {
+        bool changed = false;
+        char text[512];
+        std::snprintf(text, sizeof(text), "%s", tooltip.text.c_str());
+        if (ImGui::InputText("Texto", text, sizeof(text))) {
+            tooltip.text = text;
+            changed = true;
+        }
+        changed |= ImGui::DragFloat("Tamano texto", &tooltip.fontSize, 0.1f,
+                                    1.0f, 512.0f);
+        changed |= ImGui::DragFloat2("Padding", &tooltip.padding.x, 0.1f, 0.0f,
+                                    64.0f);
+        changed |= ImGui::ColorEdit4("Fondo", &tooltip.backgroundColor.x);
+        changed |= ImGui::ColorEdit4("Texto color", &tooltip.textColor.x);
+        return changed;
+    });
+}
+
+void draw_ui_radio_group_component(Scene& scene) {
+    edit_selected_component<UIRadioGroup>(scene, [](UIRadioGroup& group) {
+        bool changed = false;
+        changed |= draw_string_list_editor("options", group.options,
+                                            "Anadir opcion");
+        changed |= ImGui::DragInt("Seleccionada", &group.selected, 0.1f, 0,
+                                  std::max((int)group.options.size() - 1, 0));
+        changed |= ImGui::Checkbox("Horizontal", &group.horizontal);
+        changed |= ImGui::DragFloat("Tamano texto", &group.fontSize, 0.1f, 1.0f,
+                                    512.0f);
+        changed |= ImGui::DragFloat("Espaciado", &group.optionSpacing, 0.2f,
+                                    0.0f, 256.0f);
+        changed |= ImGui::ColorEdit4("Texto", &group.textColor.x);
+        changed |= ImGui::ColorEdit4("Marca", &group.markColor.x);
+        changed |= ImGui::Checkbox("Interactable", &group.interactable);
+        return changed;
+    });
+}
+
+void draw_ui_panel_component(Scene& scene, EditorUI& ui, bool sandbox) {
 
     const std::vector<entt::entity>& selection = scene.selection();
 
@@ -4489,19 +5555,47 @@ void draw_ui_panel_component(Scene& scene) {
 
 
 
-    Vec4 color = primary->color;
+    UIPanel panel = *primary;
 
-    if (ImGui::ColorEdit4("Color", &color.x)) {
+    bool changed = draw_ui_sprite_editor(ui, "uipanel", panel.background, sandbox, "Fondo");
+
+    ImGui::SeparatorText("Forma");
+
+    changed |= ImGui::DragFloat("Radio esquinas", &panel.cornerRadius, 0.25f,
+
+                                0.0f, 512.0f);
+
+    changed |= ImGui::DragFloat("Grosor borde", &panel.borderWidth, 0.1f,
+
+                                0.0f, 64.0f);
+
+    if (panel.borderWidth > 0.0f) {
+
+        changed |= ImGui::ColorEdit4("Color borde", &panel.borderColor.x);
+
+    }
+
+    ImGui::SeparatorText("Sombra");
+
+    changed |= ImGui::DragFloat2("Offset sombra", &panel.shadowOffset.x, 0.1f,
+
+                                -256.0f, 256.0f);
+
+    changed |= ImGui::DragFloat("Difuminar sombra", &panel.shadowBlur, 0.25f,
+
+                                0.0f, 128.0f);
+
+    changed |= ImGui::ColorEdit4("Color sombra", &panel.shadowColor.x);
+
+    if (changed) {
 
         for (entt::entity entity : selection) {
 
-            if (auto* panel = registry.try_get<UIPanel>(entity))
-
-                panel->color = color;
+            if (auto* other = registry.try_get<UIPanel>(entity)) *other = panel;
 
         }
 
-        primary->color = color;
+        *primary = panel;
 
     }
 
@@ -4632,6 +5726,8 @@ const char* asset_type_label(const AssetEntry& e) {
     if (ext == ".obj" || ext == ".fbx" || ext == ".gltf" || ext == ".glb") return "Modelo";
 
     if (ext == ".kscene") return "Escena";
+
+    if (ext == ".ktheme") return "Tema UI";
 
     if (ext == ".kproj") return "Proyecto";
 
@@ -6275,6 +7371,112 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
         }
 
+        if (ImGui::MenuItem("UI Image", nullptr, false, !sel.empty())) {
+
+            for (auto e : sel) {
+
+                if (!scene.registry().any_of<UIImage>(e)) scene.registry().emplace<UIImage>(e);
+
+                if (!scene.registry().any_of<RectTransform>(e)) scene.registry().emplace<RectTransform>(e);
+
+            }
+
+        }
+
+        if (ImGui::MenuItem("UI Label", nullptr, false, !sel.empty())) {
+
+            for (auto e : sel) {
+
+                if (!scene.registry().any_of<UILabel>(e)) scene.registry().emplace<UILabel>(e);
+
+                if (!scene.registry().any_of<RectTransform>(e)) scene.registry().emplace<RectTransform>(e);
+
+            }
+
+        }
+
+        if (ImGui::MenuItem("UI Mask", nullptr, false, !sel.empty())) {
+
+            for (auto e : sel) {
+
+                if (!scene.registry().any_of<UIMask>(e)) scene.registry().emplace<UIMask>(e);
+
+                if (!scene.registry().any_of<RectTransform>(e)) scene.registry().emplace<RectTransform>(e);
+
+            }
+
+        }
+
+        if (ImGui::BeginMenu("UI Control")) {
+
+            const auto ensure_rect = [&](entt::entity e) {
+                if (!scene.registry().any_of<RectTransform>(e)) scene.registry().emplace<RectTransform>(e);
+            };
+
+            if (ImGui::MenuItem("Button", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIButton>(e)) scene.registry().emplace<UIButton>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Checkbox", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UICheckbox>(e)) scene.registry().emplace<UICheckbox>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Toggle", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIToggle>(e)) scene.registry().emplace<UIToggle>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Slider", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UISlider>(e)) scene.registry().emplace<UISlider>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Progress Bar", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIProgressBar>(e)) scene.registry().emplace<UIProgressBar>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Canvas Group", nullptr, false, !sel.empty())) {
+                for (auto e : sel) if (!scene.registry().any_of<UICanvasGroup>(e)) scene.registry().emplace<UICanvasGroup>(e);
+            }
+
+            if (ImGui::MenuItem("Layout Element", nullptr, false, !sel.empty())) {
+                for (auto e : sel) if (!scene.registry().any_of<UILayoutElement>(e)) scene.registry().emplace<UILayoutElement>(e);
+            }
+
+            if (ImGui::MenuItem("Scroll View", nullptr, false, !sel.empty())) {
+                for (auto e : sel) {
+                    if (!scene.registry().any_of<UIScrollView>(e)) scene.registry().emplace<UIScrollView>(e);
+                    if (!scene.registry().any_of<UIMask>(e)) scene.registry().emplace<UIMask>(e);
+                    ensure_rect(e);
+                }
+            }
+
+            if (ImGui::MenuItem("Scrollbar", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIScrollbar>(e)) scene.registry().emplace<UIScrollbar>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Input Field", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIInputField>(e)) scene.registry().emplace<UIInputField>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Dropdown", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIDropdown>(e)) scene.registry().emplace<UIDropdown>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Tab Bar", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UITabBar>(e)) scene.registry().emplace<UITabBar>(e); ensure_rect(e); }
+            }
+
+            if (ImGui::MenuItem("Tooltip", nullptr, false, !sel.empty())) {
+                for (auto e : sel) if (!scene.registry().any_of<UITooltip>(e)) scene.registry().emplace<UITooltip>(e);
+            }
+
+            if (ImGui::MenuItem("Radio Group", nullptr, false, !sel.empty())) {
+                for (auto e : sel) { if (!scene.registry().any_of<UIRadioGroup>(e)) scene.registry().emplace<UIRadioGroup>(e); ensure_rect(e); }
+            }
+
+            ImGui::EndMenu();
+
+        }
+
         if (ImGui::BeginMenu("Layout Group")) {
 
             const char* labels[] = {"HBox (horizontal)", "VBox (vertical)",
@@ -6367,6 +7569,40 @@ void draw_properties(Scene& scene, EditorUI& ui) {
                 else if (componentId == "RectTransform") scene.registry().remove<RectTransform>(e);
 
                 else if (componentId == "UIPanel") scene.registry().remove<UIPanel>(e);
+
+                else if (componentId == "UIImage") scene.registry().remove<UIImage>(e);
+
+                else if (componentId == "UILabel") scene.registry().remove<UILabel>(e);
+
+                else if (componentId == "UIMask") scene.registry().remove<UIMask>(e);
+
+                else if (componentId == "UIButton") scene.registry().remove<UIButton>(e);
+
+                else if (componentId == "UICheckbox") scene.registry().remove<UICheckbox>(e);
+
+                else if (componentId == "UIToggle") scene.registry().remove<UIToggle>(e);
+
+                else if (componentId == "UISlider") scene.registry().remove<UISlider>(e);
+
+                else if (componentId == "UIProgressBar") scene.registry().remove<UIProgressBar>(e);
+
+                else if (componentId == "UICanvasGroup") scene.registry().remove<UICanvasGroup>(e);
+
+                else if (componentId == "UILayoutElement") scene.registry().remove<UILayoutElement>(e);
+
+                else if (componentId == "UIScrollView") scene.registry().remove<UIScrollView>(e);
+
+                else if (componentId == "UIScrollbar") scene.registry().remove<UIScrollbar>(e);
+
+                else if (componentId == "UIInputField") scene.registry().remove<UIInputField>(e);
+
+                else if (componentId == "UIDropdown") scene.registry().remove<UIDropdown>(e);
+
+                else if (componentId == "UITabBar") scene.registry().remove<UITabBar>(e);
+
+                else if (componentId == "UITooltip") scene.registry().remove<UITooltip>(e);
+
+                else if (componentId == "UIRadioGroup") scene.registry().remove<UIRadioGroup>(e);
 
                 else if (componentId == "LayoutGroup") scene.registry().remove<LayoutGroup>(e);
 
@@ -6542,7 +7778,7 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
                     if (auto* c = scene.registry().try_get<UIPanel>(src)) {
 
-                        j["color"] = {c->color.x, c->color.y, c->color.z, c->color.w};
+                        j["color"] = {c->background.tint.x, c->background.tint.y, c->background.tint.z, c->background.tint.w};
 
                         j["raycastTarget"] = c->raycastTarget;
 
@@ -6916,7 +8152,7 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
                             if (j.contains("color") && j["color"].is_array() && j["color"].size() >= 4)
 
-                                c->color = Vec4(j["color"][0].get<f32>(), j["color"][1].get<f32>(),
+                                c->background.tint = Vec4(j["color"][0].get<f32>(), j["color"][1].get<f32>(),
 
                                                 j["color"][2].get<f32>(), j["color"][3].get<f32>());
 
@@ -7146,7 +8382,7 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
             bool open = component_header(ui, "Canvas", "Canvas", action);
 
-            if (open) draw_canvas_component(scene);
+            if (open) draw_canvas_component(scene, ui);
 
         } else if (componentId == "RectTransform") {
 
@@ -7158,7 +8394,109 @@ void draw_properties(Scene& scene, EditorUI& ui) {
 
             bool open = component_header(ui, "UI Panel", "UIPanel", action);
 
-            if (open) draw_ui_panel_component(scene);
+            if (open) draw_ui_panel_component(scene, ui, sandbox);
+
+        } else if (componentId == "UIImage") {
+
+            bool open = component_header(ui, "UI Image", "UIImage", action);
+
+            if (open) draw_ui_image_component(scene, ui, sandbox);
+
+        } else if (componentId == "UILabel") {
+
+            bool open = component_header(ui, "UI Label", "UILabel", action);
+
+            if (open) draw_ui_label_component(scene);
+
+        } else if (componentId == "UIMask") {
+
+            bool open = component_header(ui, "UI Mask", "UIMask", action);
+
+            if (open) draw_ui_mask_component(scene);
+
+        } else if (componentId == "UIButton") {
+
+            bool open = component_header(ui, "UI Button", "UIButton", action);
+
+            if (open) draw_ui_button_component(scene, ui, sandbox);
+
+        } else if (componentId == "UICheckbox") {
+
+            bool open = component_header(ui, "UI Checkbox", "UICheckbox", action);
+
+            if (open) draw_ui_checkbox_component(scene);
+
+        } else if (componentId == "UIToggle") {
+
+            bool open = component_header(ui, "UI Toggle", "UIToggle", action);
+
+            if (open) draw_ui_toggle_component(scene);
+
+        } else if (componentId == "UISlider") {
+
+            bool open = component_header(ui, "UI Slider", "UISlider", action);
+
+            if (open) draw_ui_slider_component(scene);
+
+        } else if (componentId == "UIProgressBar") {
+
+            bool open = component_header(ui, "UI Progress Bar", "UIProgressBar", action);
+
+            if (open) draw_ui_progress_component(scene, ui, sandbox);
+
+        } else if (componentId == "UICanvasGroup") {
+
+            bool open = component_header(ui, "Canvas Group", "UICanvasGroup", action);
+
+            if (open) draw_ui_canvas_group_component(scene);
+
+        } else if (componentId == "UILayoutElement") {
+
+            bool open = component_header(ui, "Layout Element", "UILayoutElement", action);
+
+            if (open) draw_ui_layout_element_component(scene);
+
+        } else if (componentId == "UIScrollView") {
+
+            bool open = component_header(ui, "Scroll View", "UIScrollView", action);
+
+            if (open) draw_ui_scroll_view_component(scene);
+
+        } else if (componentId == "UIScrollbar") {
+
+            bool open = component_header(ui, "Scrollbar", "UIScrollbar", action);
+
+            if (open) draw_ui_scrollbar_component(scene);
+
+        } else if (componentId == "UIInputField") {
+
+            bool open = component_header(ui, "Input Field", "UIInputField", action);
+
+            if (open) draw_ui_input_field_component(scene);
+
+        } else if (componentId == "UIDropdown") {
+
+            bool open = component_header(ui, "Dropdown", "UIDropdown", action);
+
+            if (open) draw_ui_dropdown_component(scene);
+
+        } else if (componentId == "UITabBar") {
+
+            bool open = component_header(ui, "Tab Bar", "UITabBar", action);
+
+            if (open) draw_ui_tab_bar_component(scene);
+
+        } else if (componentId == "UITooltip") {
+
+            bool open = component_header(ui, "Tooltip", "UITooltip", action);
+
+            if (open) draw_ui_tooltip_component(scene);
+
+        } else if (componentId == "UIRadioGroup") {
+
+            bool open = component_header(ui, "Radio Group", "UIRadioGroup", action);
+
+            if (open) draw_ui_radio_group_component(scene);
 
         } else if (componentId == "LayoutGroup") {
 
@@ -7466,73 +8804,6 @@ void draw_tool_icon(ImDrawList* drawList,
 
 }
 
-
-
-// Simple horseshoe magnet drawn with primitives (no dedicated icon asset).
-
-void draw_magnet_icon(ImDrawList* drawList,
-
-                      const ImVec2& center,
-
-                      ImU32 color) {
-
-    const f32 halfWidth = 5.0f;
-
-    const f32 halfHeight = 5.5f;
-
-    const ImU32 leftTip = IM_COL32(226, 74, 74, 255);
-
-    const ImU32 rightTip = IM_COL32(82, 140, 246, 255);
-
-
-
-    // ImDrawList clears the active path after PathStroke, so rebuild it for the
-
-    // dark outline and then for the colored body.
-
-    const auto build_path = [&]() {
-
-        drawList->PathLineTo(ImVec2(center.x - halfWidth, center.y - halfHeight));
-
-        drawList->PathLineTo(ImVec2(center.x - halfWidth, center.y + 1.0f));
-
-        drawList->PathBezierCubicCurveTo(
-
-            ImVec2(center.x - halfWidth, center.y + halfHeight + 1.5f),
-
-            ImVec2(center.x + halfWidth, center.y + halfHeight + 1.5f),
-
-            ImVec2(center.x + halfWidth, center.y + 1.0f));
-
-        drawList->PathLineTo(ImVec2(center.x + halfWidth, center.y - halfHeight));
-
-    };
-
-
-
-    build_path();
-
-    drawList->PathStroke(IM_COL32(0, 0, 0, 120), 0, 5.0f);
-
-    build_path();
-
-    drawList->PathStroke(color, 0, 3.0f);
-
-
-
-    drawList->AddLine(ImVec2(center.x - halfWidth, center.y - halfHeight),
-
-                      ImVec2(center.x - halfWidth, center.y - halfHeight + 2.5f),
-
-                      leftTip, 3.0f);
-
-    drawList->AddLine(ImVec2(center.x + halfWidth, center.y - halfHeight),
-
-                      ImVec2(center.x + halfWidth, center.y - halfHeight + 2.5f),
-
-                      rightTip, 3.0f);
-
-}
 
 
 
@@ -8401,6 +9672,8 @@ void draw_viewport_toolbar(EditorUI& ui,
 
     const unsigned int scaleIcon = icon_cache_get(ui.icons, "tool_scale");
 
+    const unsigned int snapIcon = icon_cache_get(ui.icons, "snap");
+
 
 
     if (tool_button("##tool_select",
@@ -8521,13 +9794,15 @@ void draw_viewport_toolbar(EditorUI& ui,
 
                                   : IM_COL32(150, 155, 165, 255));
 
-        draw_magnet_icon(toolbarDrawList,
+        draw_tool_icon(toolbarDrawList,
 
-                         ImVec2((min.x + max.x) * 0.5f,
+                       snapIcon,
 
-                                (min.y + max.y) * 0.5f),
+                       ImVec2((min.x + max.x) * 0.5f,
 
-                         iconColor);
+                              (min.y + max.y) * 0.5f),
+
+                       iconColor);
 
     }
 
@@ -9588,7 +10863,7 @@ static const GameViewPreset kGameViewPresets[] = {
 
 
 
-void draw_game_view(EditorUI& ui, unsigned int texture) {
+void draw_game_view(EditorUI& ui, Scene& scene, unsigned int texture) {
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 
@@ -9641,6 +10916,10 @@ void draw_game_view(EditorUI& ui, unsigned int texture) {
             ImGui::DragInt("##gh", &ui.gameViewHeight, 1.0f, 1, 4320);
 
         }
+
+        ImGui::SameLine();
+
+        ImGui::Checkbox("Probar UI", &ui.playUI);
 
         ImGui::EndChild();
 
@@ -9727,6 +11006,117 @@ void draw_game_view(EditorUI& ui, unsigned int texture) {
                      ImVec2(0.0f, 1.0f),
 
                      ImVec2(1.0f, 0.0f));
+
+        const bool imageHovered = ImGui::IsItemHovered();
+
+        if (ui.playUI && drawSize.x > 0.0f && drawSize.y > 0.0f) {
+
+            ImGuiIO& io = ImGui::GetIO();
+
+            UIInputState input;
+
+            input.deltaTime = io.DeltaTime;
+
+            const f32 relX = (io.MousePos.x - drawPos.x) / drawSize.x;
+
+            const f32 relY = (io.MousePos.y - drawPos.y) / drawSize.y;
+
+            const f32 surfaceW = std::max((f32)(int)ui.gameViewportWidth, 1.0f);
+
+            const f32 surfaceH = std::max((f32)(int)ui.gameViewportHeight, 1.0f);
+
+            input.mouse = Vec2(relX * surfaceW, (1.0f - relY) * surfaceH);
+
+            input.mouseInside = imageHovered || ui.gameUIInteraction.mouseCaptured;
+
+            input.mouseDown = ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+                (imageHovered || ui.gameUIInteraction.mouseCaptured);
+
+            input.mousePressed =
+                ImGui::IsMouseClicked(ImGuiMouseButton_Left) && imageHovered;
+
+            input.mouseReleased = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+
+            if (imageHovered) input.wheel = io.MouseWheel;
+
+            const bool keyboard = imageHovered ||
+                ui.gameUIInteraction.focused != entt::null;
+
+            input.confirm = keyboard &&
+                (ImGui::IsKeyPressed(ImGuiKey_Enter) ||
+                 ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+
+            input.cancel = keyboard && ImGui::IsKeyPressed(ImGuiKey_Escape);
+
+            input.navigateUp = keyboard && ImGui::IsKeyPressed(ImGuiKey_UpArrow);
+
+            input.navigateDown = keyboard && ImGui::IsKeyPressed(ImGuiKey_DownArrow);
+
+            input.navigateLeft = keyboard && ImGui::IsKeyPressed(ImGuiKey_LeftArrow);
+
+            input.navigateRight = keyboard && ImGui::IsKeyPressed(ImGuiKey_RightArrow);
+
+            input.shift = io.KeyShift;
+
+            input.focusNext = keyboard && !io.KeyShift &&
+                              ImGui::IsKeyPressed(ImGuiKey_Tab);
+
+            input.focusPrev = keyboard && io.KeyShift &&
+                              ImGui::IsKeyPressed(ImGuiKey_Tab);
+
+            // Text editing while a UI input field owns the focus.
+            if (ui.gameUIInteraction.focused != entt::null &&
+                scene.registry().any_of<UIInputField>(
+                    ui.gameUIInteraction.focused)) {
+                const auto append_utf8 = [](std::string& out, unsigned int code) {
+                    if (code < 0x80) {
+                        out += (char)code;
+                    } else if (code < 0x800) {
+                        out += (char)(0xC0 | (code >> 6));
+                        out += (char)(0x80 | (code & 0x3F));
+                    } else if (code < 0x10000) {
+                        out += (char)(0xE0 | (code >> 12));
+                        out += (char)(0x80 | ((code >> 6) & 0x3F));
+                        out += (char)(0x80 | (code & 0x3F));
+                    } else {
+                        out += (char)(0xF0 | (code >> 18));
+                        out += (char)(0x80 | ((code >> 12) & 0x3F));
+                        out += (char)(0x80 | ((code >> 6) & 0x3F));
+                        out += (char)(0x80 | (code & 0x3F));
+                    }
+                };
+                for (ImWchar character : io.InputQueueCharacters) {
+                    append_utf8(input.textInput, (unsigned int)character);
+                }
+                input.backspace = ImGui::IsKeyPressed(ImGuiKey_Backspace);
+                input.deleteForward = ImGui::IsKeyPressed(ImGuiKey_Delete);
+                input.caretLeft = ImGui::IsKeyPressed(ImGuiKey_LeftArrow);
+                input.caretRight = ImGui::IsKeyPressed(ImGuiKey_RightArrow);
+                input.caretHome = ImGui::IsKeyPressed(ImGuiKey_Home);
+                input.caretEnd = ImGui::IsKeyPressed(ImGuiKey_End);
+                input.selectAll =
+                    io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A);
+                input.copy = io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C);
+                input.cut = io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_X);
+                input.paste = io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V);
+                if (input.paste) {
+                    if (const char* clipboard = ImGui::GetClipboardText()) {
+                        input.clipboard = clipboard;
+                    }
+                }
+            }
+
+            ui_input_update(scene, input, ui.gameUIInteraction,
+                            ui.gameViewProjection, (int)surfaceW, (int)surfaceH,
+                            false);
+
+            if (ui.gameUIInteraction.clipboardOutSet) {
+                ImGui::SetClipboardText(
+                    ui.gameUIInteraction.clipboardOut.c_str());
+                ui.gameUIInteraction.clipboardOutSet = false;
+            }
+
+        }
 
     }
 
@@ -11835,6 +13225,10 @@ void editor_ui_draw(EditorUI& ui,
 
                 if (ImGui::MenuItem("UIPanel")) ui.createUIPanelRequested = true;
 
+                if (ImGui::MenuItem("UI Image")) ui.createUIImageRequested = true;
+
+                if (ImGui::MenuItem("UI Label")) ui.createUILabelRequested = true;
+
                 if (ImGui::BeginMenu("Contenedor")) {
 
                     if (ImGui::MenuItem("HBox (horizontal)")) ui.createUILayoutRequested = 0;
@@ -11848,6 +13242,32 @@ void editor_ui_draw(EditorUI& ui,
                     ImGui::EndMenu();
 
                 }
+
+                if (ImGui::BeginMenu("Controles")) {
+
+                    if (ImGui::MenuItem("Boton")) ui.createUIControlRequested = 0;
+
+                    if (ImGui::MenuItem("Checkbox")) ui.createUIControlRequested = 1;
+
+                    if (ImGui::MenuItem("Toggle")) ui.createUIControlRequested = 2;
+
+                    if (ImGui::MenuItem("Slider")) ui.createUIControlRequested = 3;
+
+                    if (ImGui::MenuItem("Progress Bar")) ui.createUIControlRequested = 4;
+
+                    if (ImGui::MenuItem("Input Field")) ui.createUIAdvancedRequested = 1;
+
+                    if (ImGui::MenuItem("Dropdown")) ui.createUIAdvancedRequested = 2;
+
+                    if (ImGui::MenuItem("Pestañas")) ui.createUIAdvancedRequested = 3;
+
+                    if (ImGui::MenuItem("Radio Group")) ui.createUIAdvancedRequested = 4;
+
+                    ImGui::EndMenu();
+
+                }
+
+                if (ImGui::MenuItem("Scroll View")) ui.createUIAdvancedRequested = 0;
 
                 ImGui::EndMenu();
 
@@ -12067,8 +13487,27 @@ void editor_ui_draw(EditorUI& ui,
 
     }
 
-    if (ui.createUILayoutRequested >= 0) {
+    if (ui.createUIImageRequested) {
 
+        ui.createUIImageRequested = false;
+
+        scene.create_ui_image();
+
+        ui.sceneDirty = true;
+
+    }
+
+    if (ui.createUILabelRequested) {
+
+        ui.createUILabelRequested = false;
+
+        scene.create_ui_label();
+
+        ui.sceneDirty = true;
+
+    }
+
+    if (ui.createUILayoutRequested >= 0) {
         const int layoutType = ui.createUILayoutRequested;
 
         ui.createUILayoutRequested = -1;
@@ -12091,7 +13530,70 @@ void editor_ui_draw(EditorUI& ui,
 
     }
 
+    if (ui.createUIControlRequested >= 0) {
+        const int kind = ui.createUIControlRequested;
+        ui.createUIControlRequested = -1;
+        entt::registry& reg = scene.registry();
+        entt::entity widget = entt::null;
+        switch (kind) {
+        case 0:
+            widget = scene.create_ui_widget("UIButton", Vec2(160.0f, 40.0f));
+            reg.emplace<UIButton>(widget);
+            break;
+        case 1:
+            widget = scene.create_ui_widget("UICheckbox", Vec2(200.0f, 24.0f));
+            reg.emplace<UICheckbox>(widget);
+            break;
+        case 2:
+            widget = scene.create_ui_widget("UIToggle", Vec2(52.0f, 28.0f));
+            reg.emplace<UIToggle>(widget);
+            break;
+        case 3:
+            widget = scene.create_ui_widget("UISlider", Vec2(220.0f, 24.0f));
+            reg.emplace<UISlider>(widget);
+            break;
+        case 4:
+            widget = scene.create_ui_widget("UIProgressBar", Vec2(220.0f, 20.0f));
+            reg.emplace<UIProgressBar>(widget);
+            break;
+        default:
+            break;
+        }
+        ui.sceneDirty = true;
+    }
 
+    if (ui.createUIAdvancedRequested >= 0) {
+        const int kind = ui.createUIAdvancedRequested;
+        ui.createUIAdvancedRequested = -1;
+        entt::registry& reg = scene.registry();
+        entt::entity widget = entt::null;
+        switch (kind) {
+        case 0:
+            widget = scene.create_ui_widget("UIScrollView", Vec2(320.0f, 220.0f));
+            reg.emplace<UIScrollView>(widget);
+            reg.emplace<UIMask>(widget);
+            break;
+        case 1:
+            widget = scene.create_ui_widget("UIInputField", Vec2(240.0f, 34.0f));
+            reg.emplace<UIInputField>(widget);
+            break;
+        case 2:
+            widget = scene.create_ui_widget("UIDropdown", Vec2(200.0f, 32.0f));
+            reg.emplace<UIDropdown>(widget);
+            break;
+        case 3:
+            widget = scene.create_ui_widget("UITabBar", Vec2(320.0f, 34.0f));
+            reg.emplace<UITabBar>(widget);
+            break;
+        case 4:
+            widget = scene.create_ui_widget("UIRadioGroup", Vec2(260.0f, 24.0f));
+            reg.emplace<UIRadioGroup>(widget);
+            break;
+        default:
+            break;
+        }
+        ui.sceneDirty = true;
+    }
 
     draw_dockspace();
 
@@ -12121,7 +13623,7 @@ void editor_ui_draw(EditorUI& ui,
 
     draw_viewport(ui, scene, viewportTexture, camera);
 
-    draw_game_view(ui, gameTexture);
+    draw_game_view(ui, scene, gameTexture);
 
     draw_hierarchy(scene, ui);
 

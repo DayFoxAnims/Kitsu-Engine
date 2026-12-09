@@ -1,6 +1,7 @@
 #include "scene/scene.h"
 
 #include "core/log.h"
+#include "scene/ui_theme.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -220,39 +221,64 @@ entt::entity Scene::create_canvas() {
     return entity;
 }
 
-entt::entity Scene::create_ui_panel() {
+entt::entity Scene::create_ui_widget(std::string_view name, const Vec2& size) {
     entt::entity parent = entt::null;
     for (entt::entity selected : selection_) {
         if (registry_.valid(selected) &&
-            registry_.any_of<CanvasComponent>(selected)) {
+            registry_.any_of<RectTransform>(selected)) {
             parent = selected;
             break;
         }
     }
 
     // UI elements are only valid as children of a Canvas. When the user did
-    // not pick one, create a root canvas so the panel gets a canvas space to be
-    // relative to (overflow beyond the canvas bounds is allowed).
+    // not pick one, create a root canvas so the widget gets a canvas space to
+    // be relative to (overflow beyond the canvas bounds is allowed).
     if (parent == entt::null) {
         parent = create_canvas();
     }
 
-    const entt::entity entity = create_entity("UIPanel");
+    const entt::entity entity = create_entity(name);
     registry_.emplace<RectTransform>(entity);
-    auto& panel = registry_.emplace<UIPanel>(entity);
-    panel.color = Vec4(0.16f, 0.17f, 0.20f, 1.0f);
-
     set_parent_local(entity, parent);
-    if (const auto* canvasRect = registry_.try_get<RectTransform>(parent)) {
-        RectTransform& rect = registry_.get<RectTransform>(entity);
-        rect.anchorMin = Vec2(0.5f, 0.5f);
-        rect.anchorMax = Vec2(0.5f, 0.5f);
-        rect.anchoredPosition = Vec2(0.0f, 0.0f);
-        rect.sizeDelta = Vec2(400.0f, 240.0f);
-        (void)canvasRect;
-    }
+    RectTransform& rect = registry_.get<RectTransform>(entity);
+    rect.anchorMin = Vec2(0.5f, 0.5f);
+    rect.anchorMax = Vec2(0.5f, 0.5f);
+    rect.anchoredPosition = Vec2(0.0f, 0.0f);
+    rect.sizeDelta = size;
 
     select_only(entity);
+    return entity;
+}
+
+entt::entity Scene::create_ui_panel() {
+    const entt::entity entity = create_ui_widget("UIPanel", Vec2(400.0f, 240.0f));
+    auto& panel = registry_.emplace<UIPanel>(entity);
+    panel.background.tint = Vec4(0.16f, 0.17f, 0.20f, 1.0f);
+    panel.cornerRadius = 8.0f;
+    panel.borderWidth = 1.0f;
+    panel.borderColor = Vec4(0.2f, 0.22f, 0.27f, 1.0f);
+    panel.shadowOffset = Vec2(0.0f, -2.0f);
+    panel.shadowBlur = 6.0f;
+    panel.shadowColor = Vec4(0.0f, 0.0f, 0.0f, 0.35f);
+    return entity;
+}
+
+entt::entity Scene::create_ui_image() {
+    const entt::entity entity = create_ui_widget("UIImage", Vec2(128.0f, 128.0f));
+    auto& image = registry_.emplace<UIImage>(entity);
+    const UITheme& theme = ui_theme_default();
+    image.sprite.tint = theme.surfaceRaised;
+    return entity;
+}
+
+entt::entity Scene::create_ui_label() {
+    const entt::entity entity = create_ui_widget("UILabel", Vec2(240.0f, 40.0f));
+    auto& label = registry_.emplace<UILabel>(entity);
+    const UITheme& theme = ui_theme_default();
+    label.text.text = "Label";
+    label.text.fontSize = 20.0f;
+    label.text.color = theme.text;
     return entity;
 }
 
@@ -399,6 +425,22 @@ std::vector<EntitySnapshot> Scene::snapshot_selection() const {
             snapshot.uiPanel = *panel;
             snapshot.hasUIPanel = true;
         }
+        if (const UIImage* image = registry_.try_get<UIImage>(entity)) {
+            snapshot.uiImage = *image;
+            snapshot.hasUIImage = true;
+        }
+        if (const UILabel* label = registry_.try_get<UILabel>(entity)) {
+            snapshot.uiLabel = *label;
+            snapshot.hasUILabel = true;
+        }
+        if (const UIMask* mask = registry_.try_get<UIMask>(entity)) {
+            snapshot.uiMask = *mask;
+            snapshot.hasUIMask = true;
+        }
+        if (const LayoutGroup* group = registry_.try_get<LayoutGroup>(entity)) {
+            snapshot.layoutGroup = *group;
+            snapshot.hasLayoutGroup = true;
+        }
         if (const Hierarchy* hierarchy = registry_.try_get<Hierarchy>(entity)) {
             if (hierarchy->parent != entt::null) {
                 if (const ID* parentId =
@@ -456,6 +498,18 @@ void Scene::paste_snapshots(const std::vector<EntitySnapshot>& snapshots) {
         }
         if (snapshot.hasUIPanel) {
             registry_.emplace<UIPanel>(entity, snapshot.uiPanel);
+        }
+        if (snapshot.hasUIImage) {
+            registry_.emplace<UIImage>(entity, snapshot.uiImage);
+        }
+        if (snapshot.hasUILabel) {
+            registry_.emplace<UILabel>(entity, snapshot.uiLabel);
+        }
+        if (snapshot.hasUIMask) {
+            registry_.emplace<UIMask>(entity, snapshot.uiMask);
+        }
+        if (snapshot.hasLayoutGroup) {
+            registry_.emplace<LayoutGroup>(entity, snapshot.layoutGroup);
         }
 
         created[i] = entity;

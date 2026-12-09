@@ -12,6 +12,7 @@
 #include "platform/window.h"
 #include "scene/scene.h"
 #include "scene/scene_serializer.h"
+#include "scene/ui_input.h"
 #include "scene/camera_projection.h"
 #include "scripting/script_system.h"
 
@@ -328,6 +329,8 @@ int main(int argc, char** argv) {
     const kitsu::f64 perfFrequency = (kitsu::f64)SDL_GetPerformanceFrequency();
     kitsu::u64 lastCounter = SDL_GetPerformanceCounter();
     bool runtimePaused = false;
+    kitsu::UIInteraction uiInteraction;
+    bool uiMouseWasDown = false;
 
     while (!input.quit) {
         kitsu::window_pump(window, input);
@@ -476,11 +479,80 @@ int main(int argc, char** argv) {
         }
 
         const kitsu::Mat4 vp = projection * view;
+
+        // UI interaction for screen-space and world-space canvases.
+        {
+            int mx = 0, my = 0;
+            const Uint32 buttons = SDL_GetMouseState(&mx, &my);
+            const bool down = (buttons & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0;
+            kitsu::UIInputState uiInput;
+            uiInput.deltaTime = (kitsu::f32)dt;
+            const kitsu::f32 scaleX = input.width > 0
+                ? (kitsu::f32)input.drawableWidth / (kitsu::f32)input.width : 1.0f;
+            const kitsu::f32 scaleY = input.height > 0
+                ? (kitsu::f32)input.drawableHeight / (kitsu::f32)input.height : 1.0f;
+            uiInput.mouse = kitsu::Vec2((kitsu::f32)mx * scaleX,
+                                       (kitsu::f32)(input.height - my) * scaleY);
+            uiInput.mouseInside = true;
+            uiInput.mouseDown = down;
+            uiInput.mousePressed = down && !uiMouseWasDown;
+            uiInput.mouseReleased = !down && uiMouseWasDown;
+            uiInput.wheel = input.wheel;
+            uiInput.confirm = input.pressed[SDL_SCANCODE_RETURN] ||
+                              input.pressed[SDL_SCANCODE_KP_ENTER];
+            uiInput.cancel = input.pressed[SDL_SCANCODE_ESCAPE];
+            uiInput.navigateUp = input.pressed[SDL_SCANCODE_UP];
+            uiInput.navigateDown = input.pressed[SDL_SCANCODE_DOWN];
+            uiInput.navigateLeft = input.pressed[SDL_SCANCODE_LEFT];
+            uiInput.navigateRight = input.pressed[SDL_SCANCODE_RIGHT];
+            uiInput.backspace = input.pressed[SDL_SCANCODE_BACKSPACE];
+            uiInput.deleteForward = input.pressed[SDL_SCANCODE_DELETE];
+            uiInput.caretLeft = input.pressed[SDL_SCANCODE_LEFT];
+            uiInput.caretRight = input.pressed[SDL_SCANCODE_RIGHT];
+            uiInput.caretHome = input.pressed[SDL_SCANCODE_HOME];
+            uiInput.caretEnd = input.pressed[SDL_SCANCODE_END];
+            const bool shiftDown = input.keys[SDL_SCANCODE_LSHIFT] ||
+                                   input.keys[SDL_SCANCODE_RSHIFT];
+            const bool ctrlDown = input.keys[SDL_SCANCODE_LCTRL] ||
+                                  input.keys[SDL_SCANCODE_RCTRL];
+            uiInput.shift = shiftDown;
+            uiInput.focusNext =
+                input.pressed[SDL_SCANCODE_TAB] && !shiftDown;
+            uiInput.focusPrev =
+                input.pressed[SDL_SCANCODE_TAB] && shiftDown;
+            uiInput.selectAll = ctrlDown && input.pressed[SDL_SCANCODE_A];
+            uiInput.copy = ctrlDown && input.pressed[SDL_SCANCODE_C];
+            uiInput.cut = ctrlDown && input.pressed[SDL_SCANCODE_X];
+            uiInput.paste = ctrlDown && input.pressed[SDL_SCANCODE_V];
+            if (uiInput.paste) {
+                char* clipboard = SDL_GetClipboardText();
+                if (clipboard != nullptr) {
+                    uiInput.clipboard = clipboard;
+                    SDL_free(clipboard);
+                }
+            }
+            for (kitsu::u32 i = 0; i < input.eventCount; ++i) {
+                const SDL_Event& event = input.events[i];
+                if (event.type == SDL_TEXTINPUT) {
+                    uiInput.textInput += event.text.text;
+                }
+            }
+            kitsu::ui_input_update(scene, uiInput, uiInteraction, vp,
+                                   input.drawableWidth, input.drawableHeight,
+                                   false);
+            if (uiInteraction.clipboardOutSet) {
+                SDL_SetClipboardText(uiInteraction.clipboardOut.c_str());
+                uiInteraction.clipboardOutSet = false;
+            }
+            uiMouseWasDown = down;
+        }
+
         // Exported game: never draw editor-only camera/light gizmos, but keep
         // shadows enabled.
         kitsu::scene_renderer_draw(sceneRenderer, scene, vp, cameraPos, false, true);
         kitsu::ui_renderer_draw(uiRenderer, scene, vp,
-                                input.drawableWidth, input.drawableHeight, true);
+                                input.drawableWidth, input.drawableHeight, true,
+                                false, &sceneRenderer.textures);
 
         kitsu::window_swap(window);
 

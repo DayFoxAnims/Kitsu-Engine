@@ -36,6 +36,14 @@ struct EntitySnapshot {
     bool hasRectTransform = false;
     UIPanel uiPanel;
     bool hasUIPanel = false;
+    UIImage uiImage;
+    bool hasUIImage = false;
+    UILabel uiLabel;
+    bool hasUILabel = false;
+    UIMask uiMask;
+    bool hasUIMask = false;
+    LayoutGroup layoutGroup;
+    bool hasLayoutGroup = false;
     UUID parent;
 };
 
@@ -57,6 +65,12 @@ public:
     entt::entity create_canvas();
     // UIPanel parented to the selected canvas when possible.
     entt::entity create_ui_panel();
+    // UI image / label parented to the selected canvas when possible.
+    entt::entity create_ui_image();
+    entt::entity create_ui_label();
+    // Generic UI widget: parents to the selected Canvas (creating a root one
+    // if needed), adds a RectTransform and selects the entity.
+    entt::entity create_ui_widget(std::string_view name, const Vec2& size);
 
     void destroy_entity(entt::entity entity);
     entt::entity find_by_uuid(const UUID& id) const;

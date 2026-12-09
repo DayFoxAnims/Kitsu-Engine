@@ -248,6 +248,19 @@ void BuildExporter::build_thread(ProjectInfo project, BuildPreset preset) {
         push_log(log::Level::Warn, "Build: no se encontraron shaders del motor en " + engineShaders.string());
     }
 
+    // Engine UI fonts: text widgets need a glyph source at runtime.
+    const auto engineFonts = srcDir / "assets" / "fonts";
+    if (std::filesystem::exists(engineFonts, ec)) {
+        for (auto it = std::filesystem::recursive_directory_iterator(engineFonts, ec);
+             !ec && it != std::filesystem::recursive_directory_iterator();
+             it.increment(ec)) {
+            if (!it->is_regular_file(ec)) continue;
+            const auto rel = std::filesystem::relative(it->path(), engineFonts, ec);
+            add_file_abs(it->path(), "assets/fonts/" + rel.generic_string());
+        }
+        push_log(log::Level::Info, "Build: fuentes de UI del motor incluidas en el pack");
+    }
+
     auto is_excluded = [&](const std::string& relGeneric) {
         for (const auto& pat : psettings.assets.excludePatterns) {
             if (pat.empty()) continue;

@@ -1,0 +1,23 @@
+<svg class="diagram" width="480" height="250" viewBox="0 0 480 250" xmlns="http://www.w3.org/2000/svg" font-family="Roboto, sans-serif">
+  <rect x="0" y="0" width="480" height="250" rx="12" fill="#14161b" stroke="#33364b"/>
+  <text x="16" y="30" font-size="16" font-weight="bold" fill="#e8ebef">RectTransform</text>
+  <text x="16" y="48" font-size="12" fill="#99a0ab">Anchors, pivote y offsets</text>
+
+  <rect x="16" y="66" width="180" height="110" rx="8" fill="#0e1015" stroke="#33364b"/>
+  <text x="26" y="88" font-size="12" font-weight="bold" fill="#e8ebef">Padre (canvas)</text>
+  <text x="26" y="106" font-size="11" fill="#99a0ab">anchorMin = (0, 0)</text>
+  <text x="26" y="120" font-size="11" fill="#99a0ab">anchorMax = (1, 1)</text>
+
+  <rect x="40" y="130" width="60" height="40" rx="6" fill="#e8873b" fill-opacity="0.35" stroke="#e8873b"/>
+  <text x="60" y="155" font-size="11" fill="#e8ebef" text-anchor="middle">Widget</text>
+
+  <rect x="200" y="66" width="200" height="110" rx="8" fill="#1a1c22" stroke="#e8873b"/>
+  <text x="212" y="88" font-size="12" font-weight="bold" fill="#e8ebef">Hija</text>
+  <text x="212" y="106" font-size="11" fill="#99a0ab">anchorMin = (0.5, 0.5)</text>
+  <text x="212" y="120" font-size="11" fill="#99a0ab">anchorMax = (0.5, 0.5)</text>
+  <text x="212" y="134" font-size="11" fill="#99a0ab">pivot = (0.5, 0.5)</text>
+  <text x="212" y="148" font-size="11" fill="#99a0ab">offset = (0, 0)</text>
+  <text x="212" y="170" font-size="11" fill="#99a0ab">sizeDelta = (200, 100)</text>
+
+  <text x="16" y="210" font-size="11" fill="#99a0ab">Min = anchorMin + span * pivot + offset</text>
+</svg>

@@ -1169,7 +1169,8 @@ int main(int, char**) {
             // UI is local to the Canvas and does not follow the viewport camera.
             kitsu::ui_renderer_draw(uiRenderer, scene, viewProjection,
                                     viewportFramebuffer.width,
-                                    viewportFramebuffer.height, ui.viewport2D, ui.viewport2D);
+                                    viewportFramebuffer.height, ui.viewport2D, ui.viewport2D,
+                                    &sceneRenderer.textures);
             kitsu::framebuffer_resolve(viewportFramebuffer);
         }
 
@@ -1215,10 +1216,11 @@ int main(int, char**) {
                 gameViewProjection = gProj * gView;
                 kitsu::scene_renderer_draw(sceneRenderer, scene, gameViewProjection, pos, false);
             }
+            ui.gameViewProjection = gameViewProjection;
             // Game view shows every canvas mode (Overlay, Camera, World Space).
             kitsu::ui_renderer_draw(uiRenderer, scene, gameViewProjection,
                                     gameFramebuffer.width, gameFramebuffer.height,
-                                    true);
+                                    true, false, &sceneRenderer.textures);
             kitsu::framebuffer_resolve(gameFramebuffer);
         }
 

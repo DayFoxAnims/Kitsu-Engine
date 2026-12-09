@@ -569,6 +569,19 @@ int l_component_has(lua_State* L) {
     else if (comp == "Canvas") has = r.any_of<CanvasComponent>(e);
     else if (comp == "RectTransform") has = r.any_of<RectTransform>(e);
     else if (comp == "UIPanel") has = r.any_of<UIPanel>(e);
+    else if (comp == "UIImage") has = r.any_of<UIImage>(e);
+    else if (comp == "UILabel") has = r.any_of<UILabel>(e);
+    else if (comp == "UIMask") has = r.any_of<UIMask>(e);
+    else if (comp == "UIButton") has = r.any_of<UIButton>(e);
+    else if (comp == "UICheckbox") has = r.any_of<UICheckbox>(e);
+    else if (comp == "UIToggle") has = r.any_of<UIToggle>(e);
+    else if (comp == "UISlider") has = r.any_of<UISlider>(e);
+    else if (comp == "UIProgressBar") has = r.any_of<UIProgressBar>(e);
+    else if (comp == "UIInputField") has = r.any_of<UIInputField>(e);
+    else if (comp == "UIDropdown") has = r.any_of<UIDropdown>(e);
+    else if (comp == "UIScrollView") has = r.any_of<UIScrollView>(e);
+    else if (comp == "UICanvasGroup") has = r.any_of<UICanvasGroup>(e);
+    else if (comp == "LayoutGroup") has = r.any_of<LayoutGroup>(e);
     else if (comp == "Script") has = r.any_of<ScriptComponent>(e);
     else if (comp == "ID") has = r.any_of<ID>(e);
     lua_pushboolean(L, has);
@@ -674,10 +687,16 @@ static void push_component_table(lua_State* L, Scene& scene, entt::entity e, con
             lua_pushnumber(L, c->referenceResolution.x); lua_setfield(L, -2, "referenceWidth");
             lua_pushnumber(L, c->referenceResolution.y); lua_setfield(L, -2, "referenceHeight");
             lua_pushnumber(L, c->matchWidthOrHeight); lua_setfield(L, -2, "matchWidthOrHeight");
+            lua_pushnumber(L, c->scaleFactor); lua_setfield(L, -2, "scaleFactor");
+            lua_pushinteger(L, (lua_Integer)c->screenMatchMode); lua_setfield(L, -2, "screenMatchMode");
+            lua_pushnumber(L, c->referencePixelsPerUnit); lua_setfield(L, -2, "referencePixelsPerUnit");
+            lua_pushnumber(L, c->fallbackScreenDPI); lua_setfield(L, -2, "fallbackScreenDPI");
+            lua_pushinteger(L, (lua_Integer)c->physicalUnit); lua_setfield(L, -2, "physicalUnit");
             lua_pushnumber(L, c->planeDistance); lua_setfield(L, -2, "planeDistance");
             lua_pushinteger(L, c->sortOrder); lua_setfield(L, -2, "sortOrder");
             lua_pushboolean(L, c->pixelPerfect); lua_setfield(L, -2, "pixelPerfect");
             lua_pushstring(L, c->targetCamera.valid() ? uuid_to_string(c->targetCamera).c_str() : ""); lua_setfield(L, -2, "targetCamera");
+            lua_pushstring(L, c->themePath.c_str()); lua_setfield(L, -2, "themePath");
             push_vec4(L, c->backgroundColor); lua_setfield(L, -2, "backgroundColor");
             return;
         }
@@ -699,8 +718,126 @@ static void push_component_table(lua_State* L, Scene& scene, entt::entity e, con
     } else if (comp == "UIPanel") {
         if (auto* c = r.try_get<UIPanel>(e)) {
             lua_newtable(L);
-            push_vec4(L, c->color); lua_setfield(L, -2, "color");
+            push_vec4(L, c->background.tint); lua_setfield(L, -2, "color");
             lua_pushboolean(L, c->raycastTarget); lua_setfield(L, -2, "raycastTarget");
+            return;
+        }
+    } else if (comp == "UILabel") {
+        if (auto* c = r.try_get<UILabel>(e)) {
+            lua_newtable(L);
+            lua_pushstring(L, c->text.text.c_str()); lua_setfield(L, -2, "text");
+            push_vec4(L, c->text.color); lua_setfield(L, -2, "color");
+            lua_pushnumber(L, c->text.fontSize); lua_setfield(L, -2, "fontSize");
+            return;
+        }
+    } else if (comp == "UIButton") {
+        if (auto* c = r.try_get<UIButton>(e)) {
+            lua_newtable(L);
+            lua_pushboolean(L, c->isOn); lua_setfield(L, -2, "isOn");
+            lua_pushboolean(L, c->state.hovered); lua_setfield(L, -2, "hovered");
+            lua_pushboolean(L, c->state.pressed); lua_setfield(L, -2, "pressed");
+            lua_pushboolean(L, c->state.clicked); lua_setfield(L, -2, "clicked");
+            lua_pushboolean(L, c->interactable); lua_setfield(L, -2, "interactable");
+            lua_pushstring(L, c->text.c_str()); lua_setfield(L, -2, "text");
+            return;
+        }
+    } else if (comp == "UICheckbox") {
+        if (auto* c = r.try_get<UICheckbox>(e)) {
+            lua_newtable(L);
+            lua_pushboolean(L, c->checked); lua_setfield(L, -2, "checked");
+            lua_pushboolean(L, c->state.clicked); lua_setfield(L, -2, "clicked");
+            return;
+        }
+    } else if (comp == "UIToggle") {
+        if (auto* c = r.try_get<UIToggle>(e)) {
+            lua_newtable(L);
+            lua_pushboolean(L, c->on); lua_setfield(L, -2, "on");
+            lua_pushboolean(L, c->state.clicked); lua_setfield(L, -2, "clicked");
+            return;
+        }
+    } else if (comp == "UISlider") {
+        if (auto* c = r.try_get<UISlider>(e)) {
+            lua_newtable(L);
+            lua_pushnumber(L, c->value); lua_setfield(L, -2, "value");
+            lua_pushnumber(L, c->minValue); lua_setfield(L, -2, "minValue");
+            lua_pushnumber(L, c->maxValue); lua_setfield(L, -2, "maxValue");
+            return;
+        }
+    } else if (comp == "UIProgressBar") {
+        if (auto* c = r.try_get<UIProgressBar>(e)) {
+            lua_newtable(L);
+            lua_pushnumber(L, c->value); lua_setfield(L, -2, "value");
+            lua_pushnumber(L, c->minValue); lua_setfield(L, -2, "minValue");
+            lua_pushnumber(L, c->maxValue); lua_setfield(L, -2, "maxValue");
+            return;
+        }
+    } else if (comp == "UIInputField") {
+        if (auto* c = r.try_get<UIInputField>(e)) {
+            lua_newtable(L);
+            lua_pushstring(L, c->text.c_str()); lua_setfield(L, -2, "text");
+            lua_pushboolean(L, c->state.focused); lua_setfield(L, -2, "focused");
+            return;
+        }
+    } else if (comp == "UIDropdown") {
+        if (auto* c = r.try_get<UIDropdown>(e)) {
+            lua_newtable(L);
+            lua_pushinteger(L, c->selected); lua_setfield(L, -2, "selected");
+            lua_pushboolean(L, c->open); lua_setfield(L, -2, "open");
+            return;
+        }
+    } else if (comp == "UIScrollView") {
+        if (auto* c = r.try_get<UIScrollView>(e)) {
+            lua_newtable(L);
+            lua_pushnumber(L, c->scrollPosition.x); lua_setfield(L, -2, "scrollX");
+            lua_pushnumber(L, c->scrollPosition.y); lua_setfield(L, -2, "scrollY");
+            lua_pushnumber(L, c->contentSize.x); lua_setfield(L, -2, "contentWidth");
+            lua_pushnumber(L, c->contentSize.y); lua_setfield(L, -2, "contentHeight");
+            return;
+        }
+    } else if (comp == "UIScrollbar") {
+        if (auto* c = r.try_get<UIScrollbar>(e)) {
+            lua_newtable(L);
+            lua_pushnumber(L, c->value); lua_setfield(L, -2, "value");
+            lua_pushnumber(L, c->size); lua_setfield(L, -2, "size");
+            lua_pushboolean(L, c->horizontal); lua_setfield(L, -2, "horizontal");
+            return;
+        }
+    } else if (comp == "UITabBar") {
+        if (auto* c = r.try_get<UITabBar>(e)) {
+            lua_newtable(L);
+            lua_pushinteger(L, c->selected); lua_setfield(L, -2, "selected");
+            lua_newtable(L);
+            for (size_t i = 0; i < c->tabs.size(); ++i) {
+                lua_pushstring(L, c->tabs[i].c_str());
+                lua_rawseti(L, -2, (lua_Integer)i + 1);
+            }
+            lua_setfield(L, -2, "tabs");
+            return;
+        }
+    } else if (comp == "UIRadioGroup") {
+        if (auto* c = r.try_get<UIRadioGroup>(e)) {
+            lua_newtable(L);
+            lua_pushinteger(L, c->selected); lua_setfield(L, -2, "selected");
+            lua_newtable(L);
+            for (size_t i = 0; i < c->options.size(); ++i) {
+                lua_pushstring(L, c->options[i].c_str());
+                lua_rawseti(L, -2, (lua_Integer)i + 1);
+            }
+            lua_setfield(L, -2, "options");
+            return;
+        }
+    } else if (comp == "UITooltip") {
+        if (auto* c = r.try_get<UITooltip>(e)) {
+            lua_newtable(L);
+            lua_pushstring(L, c->text.c_str()); lua_setfield(L, -2, "text");
+            lua_pushnumber(L, c->fontSize); lua_setfield(L, -2, "fontSize");
+            return;
+        }
+    } else if (comp == "UICanvasGroup") {
+        if (auto* c = r.try_get<UICanvasGroup>(e)) {
+            lua_newtable(L);
+            lua_pushnumber(L, c->alpha); lua_setfield(L, -2, "alpha");
+            lua_pushboolean(L, c->interactable); lua_setfield(L, -2, "interactable");
             return;
         }
     } else if (comp == "Gui") {
@@ -821,14 +958,20 @@ static bool set_component_from_table(lua_State* L, int tblIdx, Scene& scene, ent
     } else if (comp == "Canvas") {
         auto* c = r.try_get<CanvasComponent>(e); if (!c) return false;
         lua_getfield(L, tblIdx, "renderMode"); if (lua_isnumber(L, -1)) c->renderMode = (CanvasRenderMode)std::clamp((int)lua_tointeger(L, -1), 0, 2); lua_pop(L, 1);
-        lua_getfield(L, tblIdx, "scaleMode"); if (lua_isnumber(L, -1)) c->scaleMode = (CanvasScaleMode)std::clamp((int)lua_tointeger(L, -1), 0, 1); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "scaleMode"); if (lua_isnumber(L, -1)) c->scaleMode = (CanvasScaleMode)std::clamp((int)lua_tointeger(L, -1), 0, 2); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "referenceWidth"); if (lua_isnumber(L, -1)) c->referenceResolution.x = std::max(1.0f, (f32)lua_tonumber(L, -1)); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "referenceHeight"); if (lua_isnumber(L, -1)) c->referenceResolution.y = std::max(1.0f, (f32)lua_tonumber(L, -1)); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "matchWidthOrHeight"); if (lua_isnumber(L, -1)) c->matchWidthOrHeight = std::clamp((f32)lua_tonumber(L, -1), 0.0f, 1.0f); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "scaleFactor"); if (lua_isnumber(L, -1)) c->scaleFactor = std::max((f32)lua_tonumber(L, -1), 0.0001f); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "screenMatchMode"); if (lua_isnumber(L, -1)) c->screenMatchMode = (CanvasScreenMatchMode)std::clamp((int)lua_tointeger(L, -1), 0, 2); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "referencePixelsPerUnit"); if (lua_isnumber(L, -1)) c->referencePixelsPerUnit = std::max((f32)lua_tonumber(L, -1), 0.0001f); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "fallbackScreenDPI"); if (lua_isnumber(L, -1)) c->fallbackScreenDPI = std::max((f32)lua_tonumber(L, -1), 1.0f); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "physicalUnit"); if (lua_isnumber(L, -1)) c->physicalUnit = (CanvasPhysicalUnit)std::clamp((int)lua_tointeger(L, -1), 0, 4); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "planeDistance"); if (lua_isnumber(L, -1)) c->planeDistance = std::max(0.01f, (f32)lua_tonumber(L, -1)); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "sortOrder"); if (lua_isnumber(L, -1)) c->sortOrder = (int)lua_tointeger(L, -1); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "pixelPerfect"); if (lua_isboolean(L, -1)) c->pixelPerfect = lua_toboolean(L, -1); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "targetCamera"); if (lua_isstring(L, -1)) c->targetCamera = uuid_from_string(lua_tostring(L, -1)); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "themePath"); if (lua_isstring(L, -1)) c->themePath = lua_tostring(L, -1); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "backgroundColor"); if (lua_istable(L, -1)) c->backgroundColor = read_vec4(L, -1, c->backgroundColor); lua_pop(L, 1);
         return true;
     } else if (comp == "RectTransform") {
@@ -846,8 +989,71 @@ static bool set_component_from_table(lua_State* L, int tblIdx, Scene& scene, ent
         return true;
     } else if (comp == "UIPanel") {
         auto* c = r.try_get<UIPanel>(e); if (!c) return false;
-        lua_getfield(L, tblIdx, "color"); if (lua_istable(L, -1)) c->color = read_vec4(L, -1, c->color); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "color"); if (lua_istable(L, -1)) c->background.tint = read_vec4(L, -1, c->background.tint); lua_pop(L, 1);
         lua_getfield(L, tblIdx, "raycastTarget"); if (lua_isboolean(L, -1)) c->raycastTarget = lua_toboolean(L, -1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UILabel") {
+        auto* c = r.try_get<UILabel>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "text"); if (lua_isstring(L, -1)) c->text.text = lua_tostring(L, -1); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "color"); if (lua_istable(L, -1)) c->text.color = read_vec4(L, -1, c->text.color); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "fontSize"); if (lua_isnumber(L, -1)) c->text.fontSize = std::clamp((f32)lua_tonumber(L, -1), 1.0f, 512.0f); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIButton") {
+        auto* c = r.try_get<UIButton>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "isOn"); if (lua_isboolean(L, -1)) c->isOn = lua_toboolean(L, -1); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "interactable"); if (lua_isboolean(L, -1)) c->interactable = lua_toboolean(L, -1); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "text"); if (lua_isstring(L, -1)) c->text = lua_tostring(L, -1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UICheckbox") {
+        auto* c = r.try_get<UICheckbox>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "checked"); if (lua_isboolean(L, -1)) c->checked = lua_toboolean(L, -1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIToggle") {
+        auto* c = r.try_get<UIToggle>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "on"); if (lua_isboolean(L, -1)) c->on = lua_toboolean(L, -1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UISlider") {
+        auto* c = r.try_get<UISlider>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "value"); if (lua_isnumber(L, -1)) c->value = std::clamp((f32)lua_tonumber(L, -1), c->minValue, c->maxValue); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIProgressBar") {
+        auto* c = r.try_get<UIProgressBar>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "value"); if (lua_isnumber(L, -1)) c->value = std::clamp((f32)lua_tonumber(L, -1), c->minValue, c->maxValue); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIInputField") {
+        auto* c = r.try_get<UIInputField>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "text"); if (lua_isstring(L, -1)) { c->text = lua_tostring(L, -1); c->caret = (int)c->text.size(); } lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIDropdown") {
+        auto* c = r.try_get<UIDropdown>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "selected"); if (lua_isnumber(L, -1)) c->selected = std::clamp((int)lua_tointeger(L, -1), 0, (int)std::max(c->options.size(), (size_t)1) - 1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIScrollView") {
+        auto* c = r.try_get<UIScrollView>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "scrollX"); if (lua_isnumber(L, -1)) c->scrollPosition.x = (f32)lua_tonumber(L, -1); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "scrollY"); if (lua_isnumber(L, -1)) c->scrollPosition.y = (f32)lua_tonumber(L, -1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIScrollbar") {
+        auto* c = r.try_get<UIScrollbar>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "value"); if (lua_isnumber(L, -1)) c->value = std::clamp((f32)lua_tonumber(L, -1), 0.0f, 1.0f); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "size"); if (lua_isnumber(L, -1)) c->size = std::clamp((f32)lua_tonumber(L, -1), 0.0f, 1.0f); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UITabBar") {
+        auto* c = r.try_get<UITabBar>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "selected"); if (lua_isnumber(L, -1)) c->selected = std::clamp((int)lua_tointeger(L, -1), 0, (int)std::max(c->tabs.size(), (size_t)1) - 1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UIRadioGroup") {
+        auto* c = r.try_get<UIRadioGroup>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "selected"); if (lua_isnumber(L, -1)) c->selected = std::clamp((int)lua_tointeger(L, -1), 0, (int)std::max(c->options.size(), (size_t)1) - 1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UITooltip") {
+        auto* c = r.try_get<UITooltip>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "text"); if (lua_isstring(L, -1)) c->text = lua_tostring(L, -1); lua_pop(L, 1);
+        return true;
+    } else if (comp == "UICanvasGroup") {
+        auto* c = r.try_get<UICanvasGroup>(e); if (!c) return false;
+        lua_getfield(L, tblIdx, "alpha"); if (lua_isnumber(L, -1)) c->alpha = std::clamp((f32)lua_tonumber(L, -1), 0.0f, 1.0f); lua_pop(L, 1);
+        lua_getfield(L, tblIdx, "interactable"); if (lua_isboolean(L, -1)) c->interactable = lua_toboolean(L, -1); lua_pop(L, 1);
         return true;
     } else if (comp == "Script") {
         auto* c = r.try_get<ScriptComponent>(e); if (!c) return false;
@@ -898,6 +1104,48 @@ int l_component_add(lua_State* L) {
         if (!r.any_of<UIPanel>(e)) r.emplace<UIPanel>(e);
         if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
     }
+    else if (comp == "UIImage") {
+        if (!r.any_of<UIImage>(e)) r.emplace<UIImage>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UILabel") {
+        if (!r.any_of<UILabel>(e)) r.emplace<UILabel>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UIButton") {
+        if (!r.any_of<UIButton>(e)) r.emplace<UIButton>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UICheckbox") {
+        if (!r.any_of<UICheckbox>(e)) r.emplace<UICheckbox>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UIToggle") {
+        if (!r.any_of<UIToggle>(e)) r.emplace<UIToggle>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UISlider") {
+        if (!r.any_of<UISlider>(e)) r.emplace<UISlider>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UIProgressBar") {
+        if (!r.any_of<UIProgressBar>(e)) r.emplace<UIProgressBar>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UIInputField") {
+        if (!r.any_of<UIInputField>(e)) r.emplace<UIInputField>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UIDropdown") {
+        if (!r.any_of<UIDropdown>(e)) r.emplace<UIDropdown>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UIMask" && !r.any_of<UIMask>(e)) r.emplace<UIMask>(e);
+    else if (comp == "UIScrollView") {
+        if (!r.any_of<UIScrollView>(e)) r.emplace<UIScrollView>(e);
+        if (!r.any_of<RectTransform>(e)) r.emplace<RectTransform>(e);
+    }
+    else if (comp == "UICanvasGroup" && !r.any_of<UICanvasGroup>(e)) r.emplace<UICanvasGroup>(e);
     else if (comp == "Script" && !r.any_of<ScriptComponent>(e)) r.emplace<ScriptComponent>(e);
     else ok = r.any_of<Transform,Name,Visibility,MeshRenderer,CameraComponent,LightComponent,MaterialComponent,SpriteRenderer,CanvasComponent,RectTransform,UIPanel,ScriptComponent,ID>(e); // already has or unknown
     lua_pushboolean(L, ok);
@@ -1007,6 +1255,135 @@ int l_assets_resolve(lua_State* L) {
     return 1;
 }
 
+// --- storage API (small per-project save files) ---
+std::filesystem::path storage_path(const LuaBindingCtx* ctx,
+                                   const std::string& rawKey) {
+    std::string key = rawKey.empty() ? "data" : rawKey;
+    std::string clean;
+    clean.reserve(key.size());
+    for (char c : key) {
+        if (c == '\\') c = '/';
+        if (std::isalnum((unsigned char)c) || c == '_' || c == '-' ||
+            c == '.' || c == '/') {
+            clean += c;
+        } else {
+            clean += '_';
+        }
+    }
+    while (!clean.empty() && clean.front() == '/') clean.erase(clean.begin());
+    for (size_t pos = clean.find(".."); pos != std::string::npos;
+         pos = clean.find("..")) {
+        clean.replace(pos, 2, "__");
+    }
+    if (clean.empty()) clean = "data";
+    std::filesystem::path root =
+        ctx != nullptr ? ctx->projectRoot : std::filesystem::path(".");
+    if (root.empty()) root = ".";
+    return root / "savedata" / clean;
+}
+int l_storage_read(lua_State* L) {
+    auto* ctx = get_ctx(L);
+    const char* key = luaL_checkstring(L, 1);
+    if (!key) { lua_pushnil(L); return 1; }
+    std::ifstream file(storage_path(ctx, key), std::ios::binary);
+    if (!file) { lua_pushnil(L); return 1; }
+    std::ostringstream ss;
+    ss << file.rdbuf();
+    const std::string text = ss.str();
+    lua_pushlstring(L, text.data(), text.size());
+    return 1;
+}
+int l_storage_write(lua_State* L) {
+    auto* ctx = get_ctx(L);
+    const char* key = luaL_checkstring(L, 1);
+    size_t size = 0;
+    const char* data = luaL_checklstring(L, 2, &size);
+    if (!key || !data) { lua_pushboolean(L, false); return 1; }
+    const std::filesystem::path path = storage_path(ctx, key);
+    std::error_code ec;
+    if (path.has_parent_path()) {
+        std::filesystem::create_directories(path.parent_path(), ec);
+    }
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file) { lua_pushboolean(L, false); return 1; }
+    file.write(data, (std::streamsize)size);
+    lua_pushboolean(L, file.good());
+    return 1;
+}
+int l_storage_exists(lua_State* L) {
+    auto* ctx = get_ctx(L);
+    const char* key = luaL_checkstring(L, 1);
+    if (!key) { lua_pushboolean(L, false); return 1; }
+    std::error_code ec;
+    lua_pushboolean(L, std::filesystem::exists(storage_path(ctx, key), ec));
+    return 1;
+}
+int l_storage_remove(lua_State* L) {
+    auto* ctx = get_ctx(L);
+    const char* key = luaL_checkstring(L, 1);
+    if (!key) { lua_pushboolean(L, false); return 1; }
+    std::error_code ec;
+    lua_pushboolean(L, std::filesystem::remove(storage_path(ctx, key), ec));
+    return 1;
+}
+
+// --- window API (thin SDL wrappers for runtime options) ---
+int l_window_set_fullscreen(lua_State* L) {
+    SDL_Window* window = SDL_GetKeyboardFocus();
+    if (window == nullptr) { lua_pushboolean(L, false); return 1; }
+    const bool on = lua_gettop(L) >= 1 ? lua_toboolean(L, 1) != 0 : true;
+    const Uint32 flags = SDL_GetWindowFlags(window);
+    const bool current =
+        (flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) != 0;
+    if (current != on) {
+        SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    }
+    lua_pushboolean(L, true);
+    return 1;
+}
+int l_window_get_fullscreen(lua_State* L) {
+    SDL_Window* window = SDL_GetKeyboardFocus();
+    if (window == nullptr) { lua_pushboolean(L, false); return 1; }
+    const Uint32 flags = SDL_GetWindowFlags(window);
+    lua_pushboolean(L,
+                    (flags & (SDL_WINDOW_FULLSCREEN |
+                              SDL_WINDOW_FULLSCREEN_DESKTOP)) != 0);
+    return 1;
+}
+int l_window_set_vsync(lua_State* L) {
+    const bool on = lua_gettop(L) >= 1 ? lua_toboolean(L, 1) != 0 : true;
+    lua_pushboolean(L, SDL_GL_SetSwapInterval(on ? 1 : 0) == 0);
+    return 1;
+}
+int l_window_get_vsync(lua_State* L) {
+    lua_pushboolean(L, SDL_GL_GetSwapInterval() != 0);
+    return 1;
+}
+int l_window_set_size(lua_State* L) {
+    SDL_Window* window = SDL_GetKeyboardFocus();
+    if (window == nullptr) { lua_pushboolean(L, false); return 1; }
+    const int width = std::max(1, (int)luaL_optinteger(L, 1, 1280));
+    const int height = std::max(1, (int)luaL_optinteger(L, 2, 720));
+    SDL_SetWindowSize(window, width, height);
+    lua_pushboolean(L, true);
+    return 1;
+}
+int l_window_get_size(lua_State* L) {
+    SDL_Window* window = SDL_GetKeyboardFocus();
+    int width = 0, height = 0;
+    if (window != nullptr) SDL_GetWindowSize(window, &width, &height);
+    lua_pushinteger(L, width);
+    lua_pushinteger(L, height);
+    return 2;
+}
+int l_window_quit(lua_State* L) {
+    SDL_Event event;
+    std::memset(&event, 0, sizeof(event));
+    event.type = SDL_QUIT;
+    lua_pushboolean(L, SDL_PushEvent(&event) >= 0);
+    return 1;
+}
+
 void open_kitsu_api(lua_State* L) {
     // log
     lua_newtable(L);
@@ -1081,6 +1458,25 @@ void open_kitsu_api(lua_State* L) {
     lua_pushcfunction(L, l_assets_read_text); lua_setfield(L, -2, "read_text");
     lua_pushcfunction(L, l_assets_resolve); lua_setfield(L, -2, "resolve");
     lua_setglobal(L, "assets");
+
+    // storage (per-project user data, saved next to the project)
+    lua_newtable(L);
+    lua_pushcfunction(L, l_storage_read); lua_setfield(L, -2, "read");
+    lua_pushcfunction(L, l_storage_write); lua_setfield(L, -2, "write");
+    lua_pushcfunction(L, l_storage_exists); lua_setfield(L, -2, "exists");
+    lua_pushcfunction(L, l_storage_remove); lua_setfield(L, -2, "remove");
+    lua_setglobal(L, "storage");
+
+    // window (runtime graphics options)
+    lua_newtable(L);
+    lua_pushcfunction(L, l_window_set_fullscreen); lua_setfield(L, -2, "set_fullscreen");
+    lua_pushcfunction(L, l_window_get_fullscreen); lua_setfield(L, -2, "get_fullscreen");
+    lua_pushcfunction(L, l_window_set_vsync); lua_setfield(L, -2, "set_vsync");
+    lua_pushcfunction(L, l_window_get_vsync); lua_setfield(L, -2, "get_vsync");
+    lua_pushcfunction(L, l_window_set_size); lua_setfield(L, -2, "set_size");
+    lua_pushcfunction(L, l_window_get_size); lua_setfield(L, -2, "get_size");
+    lua_pushcfunction(L, l_window_quit); lua_setfield(L, -2, "quit");
+    lua_setglobal(L, "window");
 }
 
 void sandbox_lua(lua_State* L) {

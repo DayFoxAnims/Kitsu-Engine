@@ -36,6 +36,8 @@ public:
     // Returns a texture handle (0 on failure). Caches by normalized path.
     GLuint get(const std::string& path);
     GLuint get(const TextureRef& ref);
+    // Metadata (size, path) of a texture, loading it when needed.
+    bool info(const TextureRef& ref, Texture2D& out);
     GLuint white();
     GLuint black();
     GLuint flatNormal();

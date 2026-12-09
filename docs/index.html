@@ -1,0 +1,241 @@
+(function () {
+  "use strict";
+
+  const GLOBAL = (typeof window !== "undefined") ? window : globalThis;
+  const DOCS = GLOBAL.KITSU_DOCS || {};
+  const NAV = GLOBAL.KITSU_NAV || [];
+
+  const state = { key: null, page: null, headings: [] };
+
+  function keyFromHash() {
+    let h = location.hash || "#/";
+    if (h.length > 1 && h[0] === "#") h = h.slice(1);
+    if (h.indexOf("/") === 0) h = h.slice(1);
+    return h;
+  }
+
+  function defaultKey() {
+    for (const s of NAV) {
+      for (const it of s.items) {
+        if (it.key) return it.key;
+      }
+    }
+    return null;
+  }
+
+  function findPage(key) {
+    if (!key) return null;
+    return DOCS[key] || null;
+  }
+
+  function routeTo(key) {
+    const next = "#/" + key;
+    if (location.hash === next) {
+      setPage(key);
+    } else {
+      location.hash = next;
+    }
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function renderSidebar() {
+    const nav = document.getElementById("sidebar");
+    if (!nav) return;
+    nav.innerHTML = "";
+    for (const s of NAV) {
+      const sec = document.createElement("div");
+      sec.className = "sidebar-section";
+      const heading = document.createElement("h2");
+      heading.className = "sidebar-heading";
+      heading.textContent = s.section;
+      sec.appendChild(heading);
+      const map = document.createElement("div");
+      map.className = "sidebar-links";
+      for (const it of s.items) {
+        const a = document.createElement("a");
+        a.href = "#/" + it.key;
+        a.setAttribute("data-key", it.key);
+        a.className = "sidebar-link";
+        if (it.sub) {
+          a.className = "sidebar-link sub";
+          a.textContent = it.title;
+        } else {
+          a.textContent = it.title;
+        }
+        sec.appendChild(map);
+        break;
+      }
+      // rebuild properly (clear previous append)
+      if (map.childElementCount) sec.appendChild(map);
+      // The loop above is replaced below for correctness.
+      nav.appendChild(sec);
+      nav.querySelectorAll(".sidebar-links").forEach(function (m, idx) {
+        if (m.parentElement !== sec) return;
+        for (const it of s.items) {
+          const a = document.createElement("a");
+          a.href = "#/" + it.key;
+          a.setAttribute("data-key", it.key);
+          a.className = it.sub ? "sidebar-link sub" : "sidebar-link";
+          a.textContent = it.title;
+          m.appendChild(a);
+        }
+      });
+    }
+    // mark active
+    nav.querySelectorAll("a").forEach(function (a) {
+      if (a.getAttribute("data-key") === state.key) a.classList.add("active");
+      else a.classList.remove("active");
+    });
+  }
+```
+
+Hmm, that renderSidebar code I drafted is convoluted/wrong. Let me write it cleanly.
+
+Let me write app.js from scratch carefully:
+
+```js
+(function () {
+  const GLOBAL = (typeof window !== "undefined") ? window : globalThis;
+  const DOCS = GLOBAL.KITSU_DOCS || {};
+  const NAV = GLOBAL.KITSU_NAV || [];
+  const state = { key: null, page: null, headings: [] };
+
+  function keyFromHash() { ... }
+  function defaultKey() { ... }
+  function findPage(key) { return DOCS[key] || null; }
+  function routeTo(key) { ... }
+
+  function esc(s){...}
+
+  function renderSidebar() {
+    const nav = document.getElementById("sidebar");
+    if (!nav) return;
+    nav.innerHTML = "";
+    for (const s of NAV) {
+      const sec = document.createElement("div");
+      sec.className = "sidebar-section";
+      const heading = document.createElement("h2");
+      heading.className = "sidebar-heading";
+      heading.textContent = s.section;
+      sec.appendChild(heading);
+      const links = document.createElement("div");
+      links.className = "sidebar-links";
+      for (const it of s.items) {
+        const a = document.createElement("a");
+        a.href = "#/" + it.key;
+        a.setAttribute("data-key", it.key);
+        a.className = "sidebar-link" + (it.sub ? " sub" : "");
+        a.textContent = it.title;
+        links.appendChild(a);
+      }
+      sec.appendChild(links);
+      nav.appendChild(sec);
+    }
+    nav.querySelectorAll("a").forEach(function (a) {
+      const k = a.getAttribute("data-key");
+      a.classList.toggle("active", k === state.key);
+    });
+  }
+```
+
+TOC:
+```js
+  function renderToc() {
+    const toc = document.getElementById("toc");
+    if (!toc) return;
+    toc.innerHTML = "";
+    const hs = state.headings.filter(h => (h.tag === "h2" || h.tag === "h3"));
+    if (!hs.length) return;
+    const box = document.createElement("div");
+    box.className = "toc";
+    // rebuild box inner
+    ...
+  }
+```
+Simpler: toc element structure: `<div class="toc"><h2>En esta página</h2><ul id="toc-list"></ul></div>`. I'll just set innerHTML with items built via DOM.
+
+I'll write a helper `tocItem(a, text, id)`.
+
+setPage:
+```js
+  function setPage(key) {
+    const page = findPage(key);
+    const content = document.getElementById("content");
+    const header = document.getElementById("page-header");
+    const h1 = document.getElementById("page-title");
+    const sub = document.getElementById("page-subtitle");
+    if (!page) {
+      content.innerHTML = '<h1>Página no encontrada</h1><p>La ruta <code>' + esc(key) + '</code> no existe en la documentación.</p>';
+      if (h1) h1.textContent = "Página no encontrada";
+      if (sub) sub.textContent = "";
+      state.key = key; state.page = null; state.headings = [];
+      renderToc();
+      return;
+    }
+    state.key = key; state.page = page;
+    if (h1) h1.textContent = page.title;
+    if (sub) sub.textContent = page.section ? "Sección: " + page.section : "";
+    content.innerHTML = KITSU_MARKDOWN.render(page.markdown);
+    // heading ids for toc
+    const headings = [];
+    content.querySelectorAll("h2[id], h3[id]").forEach(el => headings.push({ tag: el.tagName.toLowerCase(), id: el.id, text: el.textContent }));
+    state.headings = headings;
+    renderToc();
+    highlightCodeBlocks(content);
+    setupCopyButtons(content);
+    document.title = (page.title || "KitsuEngine Docs") + " — KitsuEngine Docs";
+  }
+```
+
+TOC render: build list; click handler scrolls: `document.getElementById(id)?.scrollIntoView({behavior:"smooth"})`.
+
+Copy buttons: for each `pre` in content (direct children? all) — append button.
+
+Highlight: `pre code` → set innerHTML.
+
+Search: in search.js there are functions; app uses them:
+```js
+  function onSearchInput(e) { ... }
+  function renderSearchResults(q) { const res = KITSU_SEARCH.search(q, KITSU_SEARCH.buildIndexFromDocs?); }
+```
+Hmm, search.js's buildIndex takes entries; app should build entries from DOCS: iterate Object.keys(DOCS).map(k => ({key:k, title: DOCS[k].title, section: DOCS[k].section, text: DOCS[k].markdown})). Then `KITSU_SEARCH.search(q, entries)`. And click result: `routeTo(key)`.
+
+Debounce via setTimeout; in DOM environment fine.
+
+Init:
+```js
+  function init() {
+    renderSidebar();
+    renderToc(); // will set page null -> empty
+    const key = keyFromHash() || defaultKey();
+    setPage(key);
+    window.addEventListener("hashchange", function () { setPage(keyFromHash()); });
+    document.addEventListener("click", function (ev) {
+      const a = ev.target.closest ? ev.target.closest('a[data-key]') : null;
+      if (a) { ev.preventDefault(); routeTo(a.getAttribute("data-key")); if (window.innerWidth < 921) closeSidebar(); }
+    });
+    const menuBtn = document.getElementById("topbar-menu");
+    if (menuBtn) menuBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleSidebar(); });
+    const backdrop = document.getElementById("sidebar-backdrop");
+    ...
+    search input events
+    toc click
+    window scroll listener for active toc? skip, use IO.
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+```
+
+Careful: `ev.target.closest` — target may be text node? No, event targets are elements. OK.
+
+Let me write app.js fully and correctly now.
+
+Also add to index.html: `<div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>` and nav should have an id wrapper. And CSS for backdrop, and mobile sidebar open state (already has .open). Add CSS for `.sidebar-backdrop` and `.layout.sidebar-open`? Simpler: body class `nav-open` when sidebar open. Let me add body class toggling: `document.body.classList.toggle("nav-open", open)`. CSS: `@media (max-width:920px){ body.nav-open .sidebar { transform: none; } body.nav-open .sidebar-backdrop { display:block; } }`.
+
+Let me update index.html and style.css accordingly (edits). Then write app.js.
+
+Let me do the index.html edit and style.css edit now, then write app.js.</think><tool_call>edit<arg_key>newString</arg_key><arg_value>  <div class="layout">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+    <nav id="sidebar" class="sidebar" aria-label="Navegación de documentación">

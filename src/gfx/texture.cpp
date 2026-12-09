@@ -195,8 +195,17 @@ GLuint TextureCache::get(const TextureRef& ref) {
     return tex;
 }
 
-u32 TextureCache::reload_if_changed() {
-    if (!ready_) return 0;
+bool TextureCache::info(const TextureRef& ref, Texture2D& out) {
+    get(ref); // ensure the texture is loaded/attempted
+    const TextureSettings settings = settings_from_ref(ref);
+    const CacheKey key = make_key(ref.path, settings);
+    auto it = cache_.find(key);
+    if (it == cache_.end() || it->second.handle == 0) return false;
+    out = it->second;
+    return true;
+}
+
+u32 TextureCache::reload_if_changed() {    if (!ready_) return 0;
     u32 count = 0;
     for (auto& [k, t] : cache_) {
         if (t.path.empty()) continue;

@@ -1,0 +1,737 @@
+{
+  "lua": {
+    "log": [
+      {
+        "name": "info",
+        "impl": "l_log_info",
+        "param": null
+      },
+      {
+        "name": "warn",
+        "impl": "l_log_warn",
+        "param": null
+      },
+      {
+        "name": "error",
+        "impl": "l_log_error",
+        "param": null
+      }
+    ],
+    "input": [
+      {
+        "name": "action_down",
+        "impl": "l_input_action_down",
+        "param": null
+      },
+      {
+        "name": "action_pressed",
+        "impl": "l_input_action_pressed",
+        "param": null
+      },
+      {
+        "name": "action_released",
+        "impl": "l_input_action_released",
+        "param": null
+      },
+      {
+        "name": "axis",
+        "impl": "l_input_axis",
+        "param": null
+      }
+    ],
+    "time": [
+      {
+        "name": "dt",
+        "impl": "l_time_dt",
+        "param": null
+      }
+    ],
+    "entity": [
+      {
+        "name": "name",
+        "impl": "l_entity_name",
+        "param": null
+      },
+      {
+        "name": "id",
+        "impl": "l_entity_id",
+        "param": null
+      },
+      {
+        "name": "valid",
+        "impl": "l_entity_valid",
+        "param": null
+      },
+      {
+        "name": "find",
+        "impl": "l_entity_find",
+        "param": null
+      },
+      {
+        "name": "find_all",
+        "impl": "l_entity_find_all",
+        "param": null
+      },
+      {
+        "name": "find_by_id",
+        "impl": "l_entity_find_by_id",
+        "param": null
+      },
+      {
+        "name": "create",
+        "impl": "l_entity_create",
+        "param": null
+      },
+      {
+        "name": "destroy",
+        "impl": "l_entity_destroy",
+        "param": null
+      },
+      {
+        "name": "set_name",
+        "impl": "l_entity_set_name",
+        "param": null
+      },
+      {
+        "name": "get_name",
+        "impl": "l_entity_get_name",
+        "param": null
+      }
+    ],
+    "transform": [
+      {
+        "name": "get_position",
+        "impl": "l_transform_get_position",
+        "param": null
+      },
+      {
+        "name": "set_position",
+        "impl": "l_transform_set_position",
+        "param": null
+      },
+      {
+        "name": "get_scale",
+        "impl": "l_transform_get_scale",
+        "param": null
+      },
+      {
+        "name": "set_scale",
+        "impl": "l_transform_set_scale",
+        "param": null
+      },
+      {
+        "name": "translate",
+        "impl": "l_transform_translate",
+        "param": null
+      }
+    ],
+    "hierarchy": [
+      {
+        "name": "get_parent",
+        "impl": "l_hierarchy_get_parent",
+        "param": null
+      },
+      {
+        "name": "set_parent",
+        "impl": "l_hierarchy_set_parent",
+        "param": null
+      },
+      {
+        "name": "get_children",
+        "impl": "l_hierarchy_get_children",
+        "param": null
+      },
+      {
+        "name": "is_ancestor",
+        "impl": "l_hierarchy_is_ancestor",
+        "param": null
+      }
+    ],
+    "component": [
+      {
+        "name": "has",
+        "impl": "l_component_has",
+        "param": null
+      },
+      {
+        "name": "get",
+        "impl": "l_component_get",
+        "param": null
+      },
+      {
+        "name": "set",
+        "impl": "l_component_set",
+        "param": null
+      },
+      {
+        "name": "add",
+        "impl": "l_component_add",
+        "param": null
+      },
+      {
+        "name": "remove",
+        "impl": "l_component_remove",
+        "param": null
+      }
+    ],
+    "scene": [
+      {
+        "name": "load",
+        "impl": "l_scene_load",
+        "param": null
+      },
+      {
+        "name": "reload",
+        "impl": "l_scene_reload",
+        "param": null
+      },
+      {
+        "name": "current",
+        "impl": "l_scene_current",
+        "param": null
+      }
+    ],
+    "assets": [
+      {
+        "name": "exists",
+        "impl": "l_assets_exists",
+        "param": null
+      },
+      {
+        "name": "read_text",
+        "impl": "l_assets_read_text",
+        "param": null
+      },
+      {
+        "name": "resolve",
+        "impl": "l_assets_resolve",
+        "param": null
+      }
+    ],
+    "storage": [
+      {
+        "name": "read",
+        "impl": "l_storage_read",
+        "param": null
+      },
+      {
+        "name": "write",
+        "impl": "l_storage_write",
+        "param": null
+      },
+      {
+        "name": "exists",
+        "impl": "l_storage_exists",
+        "param": null
+      },
+      {
+        "name": "remove",
+        "impl": "l_storage_remove",
+        "param": null
+      }
+    ],
+    "window": [
+      {
+        "name": "set_fullscreen",
+        "impl": "l_window_set_fullscreen",
+        "param": null
+      },
+      {
+        "name": "get_fullscreen",
+        "impl": "l_window_get_fullscreen",
+        "param": null
+      },
+      {
+        "name": "set_vsync",
+        "impl": "l_window_set_vsync",
+        "param": null
+      },
+      {
+        "name": "get_vsync",
+        "impl": "l_window_get_vsync",
+        "param": null
+      },
+      {
+        "name": "set_size",
+        "impl": "l_window_set_size",
+        "param": null
+      },
+      {
+        "name": "get_size",
+        "impl": "l_window_get_size",
+        "param": null
+      },
+      {
+        "name": "quit",
+        "impl": "l_window_quit",
+        "param": null
+      }
+    ]
+  },
+  "components": {
+    "ID": [
+      {
+        "name": "value",
+        "type": "UUID",
+        "default": ""
+      }
+    ],
+    "Name": [],
+    "Transform": [
+      {
+        "name": "position",
+        "type": "Vec3",
+        "default": "{0.0f}"
+      },
+      {
+        "name": "rotation",
+        "type": "Quat",
+        "default": "{1.0f, 0.0f, 0.0f, 0.0f}"
+      },
+      {
+        "name": "scale",
+        "type": "Vec3",
+        "default": "{1.0f}"
+      }
+    ],
+    "WorldTransform": [
+      {
+        "name": "matrix",
+        "type": "Mat4",
+        "default": "{1.0f}"
+      }
+    ],
+    "Hierarchy": [],
+    "Visibility": [],
+    "MeshRenderer": [
+      {
+        "name": "baseColor",
+        "type": "Vec4",
+        "default": "{0.72f, 0.74f, 0.78f, 1.0f}"
+      }
+    ],
+    "MaterialSlot": [
+      {
+        "name": "data",
+        "type": "MaterialData",
+        "default": ""
+      }
+    ],
+    "MaterialComponent": [],
+    "SpriteRenderer": [
+      {
+        "name": "color",
+        "type": "Vec4",
+        "default": "{1.0f, 1.0f, 1.0f, 1.0f}"
+      },
+      {
+        "name": "size",
+        "type": "Vec2",
+        "default": "{1.0f, 1.0f}"
+      },
+      {
+        "name": "pivot",
+        "type": "Vec2",
+        "default": "{0.5f, 0.5f}"
+      }
+    ],
+    "CanvasComponent": [
+      {
+        "name": "referenceResolution",
+        "type": "Vec2",
+        "default": "{1920.0f, 1080.0f}"
+      },
+      {
+        "name": "targetCamera",
+        "type": "UUID",
+        "default": ""
+      },
+      {
+        "name": "backgroundColor",
+        "type": "Vec4",
+        "default": "{0.0f, 0.0f, 0.0f, 0.0f}"
+      }
+    ],
+    "RectTransform": [
+      {
+        "name": "anchorMin",
+        "type": "Vec2",
+        "default": "{0.5f, 0.5f}"
+      },
+      {
+        "name": "anchorMax",
+        "type": "Vec2",
+        "default": "{0.5f, 0.5f}"
+      },
+      {
+        "name": "pivot",
+        "type": "Vec2",
+        "default": "{0.5f, 0.5f}"
+      },
+      {
+        "name": "anchoredPosition",
+        "type": "Vec2",
+        "default": "{0.0f, 0.0f}"
+      },
+      {
+        "name": "sizeDelta",
+        "type": "Vec2",
+        "default": "{200.0f, 100.0f}"
+      }
+    ],
+    "UIPanel": [
+      {
+        "name": "background",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "borderColor",
+        "type": "Vec4",
+        "default": "{0.2f, 0.22f, 0.27f, 1.0f}"
+      },
+      {
+        "name": "shadowOffset",
+        "type": "Vec2",
+        "default": "{0.0f, -2.0f}"
+      },
+      {
+        "name": "shadowColor",
+        "type": "Vec4",
+        "default": "{0.0f, 0.0f, 0.0f, 0.0f}"
+      }
+    ],
+    "UIImage": [
+      {
+        "name": "sprite",
+        "type": "UISprite",
+        "default": ""
+      }
+    ],
+    "UILabel": [
+      {
+        "name": "text",
+        "type": "UITextStyle",
+        "default": ""
+      }
+    ],
+    "UIMask": [],
+    "UIWidgetState": [],
+    "UIButton": [
+      {
+        "name": "normal",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "hovered",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "pressed",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "disabled",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.91f, 0.93f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UICheckbox": [
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.91f, 0.93f, 1.0f}"
+      },
+      {
+        "name": "boxColor",
+        "type": "Vec4",
+        "default": "{0.137f, 0.153f, 0.184f, 1.0f}"
+      },
+      {
+        "name": "borderColor",
+        "type": "Vec4",
+        "default": "{0.2f, 0.224f, 0.271f, 1.0f}"
+      },
+      {
+        "name": "checkColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UIToggle": [
+      {
+        "name": "trackOn",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      },
+      {
+        "name": "trackOff",
+        "type": "Vec4",
+        "default": "{0.192f, 0.216f, 0.259f, 1.0f}"
+      },
+      {
+        "name": "knobColor",
+        "type": "Vec4",
+        "default": "{0.95f, 0.95f, 0.96f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UISlider": [
+      {
+        "name": "trackColor",
+        "type": "Vec4",
+        "default": "{0.137f, 0.153f, 0.184f, 1.0f}"
+      },
+      {
+        "name": "fillColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      },
+      {
+        "name": "handleColor",
+        "type": "Vec4",
+        "default": "{0.95f, 0.95f, 0.96f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UIProgressBar": [
+      {
+        "name": "background",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "fill",
+        "type": "UISprite",
+        "default": ""
+      },
+      {
+        "name": "backgroundColor",
+        "type": "Vec4",
+        "default": "{0.137f, 0.153f, 0.184f, 1.0f}"
+      },
+      {
+        "name": "fillColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      }
+    ],
+    "UICanvasGroup": [],
+    "UILayoutElement": [
+      {
+        "name": "minSize",
+        "type": "Vec2",
+        "default": "{0.0f, 0.0f}"
+      },
+      {
+        "name": "preferredSize",
+        "type": "Vec2",
+        "default": "{-1.0f, -1.0f}"
+      }
+    ],
+    "UIScrollView": [
+      {
+        "name": "scrollPosition",
+        "type": "Vec2",
+        "default": "{0.0f, 0.0f}"
+      },
+      {
+        "name": "contentSize",
+        "type": "Vec2",
+        "default": "{0.0f, 0.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UIScrollbar": [
+      {
+        "name": "trackColor",
+        "type": "Vec4",
+        "default": "{0.10f, 0.11f, 0.13f, 0.8f}"
+      },
+      {
+        "name": "handleColor",
+        "type": "Vec4",
+        "default": "{0.35f, 0.38f, 0.44f, 1.0f}"
+      },
+      {
+        "name": "handleHoverColor",
+        "type": "Vec4",
+        "default": "{0.47f, 0.41f, 0.33f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UIInputField": [
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.91f, 0.93f, 1.0f}"
+      },
+      {
+        "name": "placeholderColor",
+        "type": "Vec4",
+        "default": "{0.56f, 0.58f, 0.63f, 1.0f}"
+      },
+      {
+        "name": "backgroundColor",
+        "type": "Vec4",
+        "default": "{0.137f, 0.153f, 0.184f, 1.0f}"
+      },
+      {
+        "name": "borderColor",
+        "type": "Vec4",
+        "default": "{0.20f, 0.224f, 0.271f, 1.0f}"
+      },
+      {
+        "name": "caretColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UIDropdown": [
+      {
+        "name": "backgroundColor",
+        "type": "Vec4",
+        "default": "{0.137f, 0.153f, 0.184f, 1.0f}"
+      },
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.91f, 0.93f, 1.0f}"
+      },
+      {
+        "name": "highlightColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 0.85f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UITabBar": [
+      {
+        "name": "backgroundColor",
+        "type": "Vec4",
+        "default": "{0.10f, 0.11f, 0.13f, 1.0f}"
+      },
+      {
+        "name": "selectedColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      },
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.75f, 0.77f, 0.81f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "UITooltip": [
+      {
+        "name": "backgroundColor",
+        "type": "Vec4",
+        "default": "{0.14f, 0.15f, 0.18f, 0.98f}"
+      },
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.91f, 0.93f, 1.0f}"
+      },
+      {
+        "name": "padding",
+        "type": "Vec2",
+        "default": "{8.0f, 4.0f}"
+      }
+    ],
+    "UIRadioGroup": [
+      {
+        "name": "textColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.91f, 0.93f, 1.0f}"
+      },
+      {
+        "name": "markColor",
+        "type": "Vec4",
+        "default": "{0.91f, 0.53f, 0.23f, 1.0f}"
+      },
+      {
+        "name": "state",
+        "type": "UIWidgetState",
+        "default": ""
+      }
+    ],
+    "LayoutGroup": [
+      {
+        "name": "cellSize",
+        "type": "Vec2",
+        "default": "{64.0f, 64.0f}"
+      },
+      {
+        "name": "align",
+        "type": "Vec2",
+        "default": "{0.0f, 0.0f}"
+      }
+    ],
+    "GuiComponent": [
+      {
+        "name": "color",
+        "type": "Vec4",
+        "default": "{1.0f, 1.0f, 1.0f, 1.0f}"
+      }
+    ],
+    "CameraComponent": [],
+    "LightComponent": [
+      {
+        "name": "color",
+        "type": "Vec3",
+        "default": "{1.0f, 1.0f, 1.0f}"
+      }
+    ],
+    "ScriptComponent": [],
+    "EditorInfo": []
+  }
+}

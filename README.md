@@ -3,6 +3,18 @@
 Prototipo del viewport del editor: ventana SDL2 + OpenGL 3.3 Core con un grid
 infinito renderizado por shader y navegación de cámara estilo Unity.
 
+## Documentación
+
+La documentación completa del motor está en [`docs/`](docs/README.md):
+
+- Sitio web (HTML5 + CSS + Markdown) con contenido en `docs/content/`, visor en
+  `docs/assets/js/` y estilos en `docs/assets/css/`.
+- Generar el contenido embebido: `python3 docs/tools/build_docs.py`.
+- Ver el sitio: abrir `docs/index.html` o servir con `python3 -m http.server`.
+
+Cubre inicio, editor, escenas, componentes, render, UI, scripting, assets,
+configuración, runtime, arquitectura, tutoriales y referencia.
+
 ## Build
 
 ```bash

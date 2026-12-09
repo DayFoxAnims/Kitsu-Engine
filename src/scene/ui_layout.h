@@ -7,6 +7,39 @@
 namespace kitsu {
 
 struct RectTransform;
+struct CanvasComponent;
+
+// One canvas pixel = 0.01 world units for World Space / editor 2D canvases.
+constexpr f32 kUICanvasWorldScale = 0.01f;
+
+// Resolved transform of a canvas for the current pass. Screen-space canvases
+// use an orthographic projection in canvas pixels; world-space and editor 2D
+// canvases use the scene camera with the Canvas object's world transform.
+struct UICanvasSpace {
+    Mat4 viewProj{1.0f};
+    Mat4 model{1.0f};
+    Vec2 size{1.0f};
+    bool screenSpace = true;
+};
+
+UICanvasSpace ui_canvas_space(const entt::registry& registry,
+                              entt::entity canvasEntity,
+                              const Mat4& sceneViewProj,
+                              int surfaceWidth,
+                              int surfaceHeight,
+                              bool editorCanvasSpace);
+
+// Logical canvas size for a target framebuffer (screen-space scaling rules).
+Vec2 ui_canvas_logical_size(const CanvasComponent& canvas,
+                           int surfaceWidth,
+                           int surfaceHeight);
+
+// Maps a point in framebuffer pixels to canvas pixels.
+bool ui_screen_to_canvas(const UICanvasSpace& space,
+                        const Vec2& screenPoint,
+                        int surfaceWidth,
+                        int surfaceHeight,
+                        Vec2& out);
 
 // Axis-aligned rect in canvas pixels.
 struct UIRect {

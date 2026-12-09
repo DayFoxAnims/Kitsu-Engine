@@ -3,6 +3,7 @@
 #include "core/math.h"
 #include "core/uuid.h"
 #include "gfx/material.h"
+#include "scene/ui_style.h"
 #include "scripting/script_types.h"
 
 #include <entt/entt.hpp>
@@ -108,6 +109,22 @@ enum class CanvasRenderMode : u8 {
 enum class CanvasScaleMode : u8 {
     ConstantPixelSize = 0,
     ScaleWithScreenSize = 1,
+    ConstantPhysicalSize = 2,
+};
+
+// How a Scale With Screen Size canvas adapts when the aspect ratio changes.
+enum class CanvasScreenMatchMode : u8 {
+    MatchWidthOrHeight = 0,
+    Expand = 1, // canvas never smaller than the reference
+    Shrink = 2, // canvas never larger than the reference
+};
+
+enum class CanvasPhysicalUnit : u8 {
+    Centimeters = 0,
+    Millimeters = 1,
+    Inches = 2,
+    Points = 3,
+    Picas = 4,
 };
 
 // Root of a UI hierarchy. Screen-space canvases are drawn after the scene;
@@ -117,11 +134,18 @@ struct CanvasComponent {
     CanvasScaleMode scaleMode = CanvasScaleMode::ScaleWithScreenSize;
     Vec2 referenceResolution{1920.0f, 1080.0f};
     f32 matchWidthOrHeight = 0.5f;
+    CanvasScreenMatchMode screenMatchMode =
+        CanvasScreenMatchMode::MatchWidthOrHeight;
+    f32 scaleFactor = 1.0f;          // Constant Pixel Size
+    f32 referencePixelsPerUnit = 100.0f;
+    f32 fallbackScreenDPI = 96.0f;   // Constant Physical Size
+    CanvasPhysicalUnit physicalUnit = CanvasPhysicalUnit::Centimeters;
     f32 planeDistance = 10.0f;
     int sortOrder = 0;
     bool pixelPerfect = true;
     UUID targetCamera; // Screen Space Camera mode
     Vec4 backgroundColor{0.0f, 0.0f, 0.0f, 0.0f};
+    std::string themePath; // .ktheme asset; empty = built-in Dark Fox
 };
 
 // Unity-style UI rectangle. Anchors are normalized to the parent canvas and
@@ -134,9 +158,219 @@ struct RectTransform {
     Vec2 sizeDelta{200.0f, 100.0f};
 };
 
+// Solid or textured background with optional rounded corners, border and a
+// soft drop shadow. An empty sprite texture paints `tint` as a rounded rect.
 struct UIPanel {
-    Vec4 color{0.16f, 0.17f, 0.20f, 1.0f};
+    UISprite background;
     bool raycastTarget = true;
+    f32 cornerRadius = 0.0f;
+    f32 borderWidth = 0.0f;
+    Vec4 borderColor{0.2f, 0.22f, 0.27f, 1.0f};
+    Vec2 shadowOffset{0.0f, -2.0f};
+    f32 shadowBlur = 0.0f;
+    Vec4 shadowColor{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
+// Textured/colored image. Uses the same mapping rules as panels.
+struct UIImage {
+    UISprite sprite;
+    bool raycastTarget = false;
+};
+
+// Text label drawn with the UI font atlas.
+struct UILabel {
+    UITextStyle text;
+    bool raycastTarget = false;
+};
+
+// Clips the children of this entity to its rect.
+struct UIMask {
+    bool showMaskGraphic = false;
+};
+
+// Runtime-only interaction flags for interactive widgets (not serialized).
+struct UIWidgetState {
+    bool hovered = false;
+    bool pressed = false;
+    bool held = false;
+    bool clicked = false; // true for a single frame
+    bool focused = false;
+};
+
+// Text/icon button with per-state backgrounds. Any state sprite may be a
+// solid color (empty texture) or a texture.
+struct UIButton {
+    UISprite normal;
+    UISprite hovered;
+    UISprite pressed;
+    UISprite disabled;
+    std::string text = "Button";
+    std::string fontPath;
+    f32 fontSize = 16.0f;
+    Vec4 textColor{0.91f, 0.91f, 0.93f, 1.0f};
+    bool interactable = true;
+    bool isToggle = false;
+    bool isOn = false;
+    UIWidgetState state;
+
+    UIButton() {
+        normal.tint = Vec4(0.137f, 0.153f, 0.184f, 1.0f);
+        hovered.tint = Vec4(0.192f, 0.216f, 0.259f, 1.0f);
+        pressed.tint = Vec4(0.773f, 0.416f, 0.153f, 1.0f);
+        disabled.tint = Vec4(0.10f, 0.11f, 0.13f, 0.7f);
+    }
+};
+
+struct UICheckbox {
+    bool checked = false;
+    std::string label = "Checkbox";
+    f32 fontSize = 16.0f;
+    Vec4 textColor{0.91f, 0.91f, 0.93f, 1.0f};
+    Vec4 boxColor{0.137f, 0.153f, 0.184f, 1.0f};
+    Vec4 borderColor{0.2f, 0.224f, 0.271f, 1.0f};
+    Vec4 checkColor{0.91f, 0.53f, 0.23f, 1.0f};
+    f32 boxSize = 18.0f;
+    bool interactable = true;
+    UIWidgetState state;
+};
+
+struct UIToggle {
+    bool on = false;
+    Vec4 trackOn{0.91f, 0.53f, 0.23f, 1.0f};
+    Vec4 trackOff{0.192f, 0.216f, 0.259f, 1.0f};
+    Vec4 knobColor{0.95f, 0.95f, 0.96f, 1.0f};
+    bool interactable = true;
+    UIWidgetState state;
+};
+
+struct UISlider {
+    f32 value = 0.5f;
+    f32 minValue = 0.0f;
+    f32 maxValue = 1.0f;
+    bool wholeNumbers = false;
+    bool vertical = false;
+    Vec4 trackColor{0.137f, 0.153f, 0.184f, 1.0f};
+    Vec4 fillColor{0.91f, 0.53f, 0.23f, 1.0f};
+    Vec4 handleColor{0.95f, 0.95f, 0.96f, 1.0f};
+    bool interactable = true;
+    UIWidgetState state;
+};
+
+struct UIProgressBar {
+    f32 value = 0.5f;
+    f32 minValue = 0.0f;
+    f32 maxValue = 1.0f;
+    bool vertical = false;
+    UISprite background;
+    UISprite fill;
+    Vec4 backgroundColor{0.137f, 0.153f, 0.184f, 1.0f};
+    Vec4 fillColor{0.91f, 0.53f, 0.23f, 1.0f};
+};
+
+// Propagates alpha/interactivity to the subtree.
+struct UICanvasGroup {
+    f32 alpha = 1.0f;
+    bool interactable = true;
+    bool blocksRaycasts = true;
+};
+
+// Optional sizing hints for LayoutGroup parents.
+struct UILayoutElement {
+    Vec2 minSize{0.0f, 0.0f};
+    Vec2 preferredSize{-1.0f, -1.0f}; // negative = derive from content
+    f32 flexibleWidth = -1.0f;        // negative = auto
+    f32 flexibleHeight = -1.0f;
+};
+
+// Scrollable content area. Children are translated by `scrollPosition`
+// (positive moves content right/up) and clipped by a UIMask on the same
+// entity. `contentSize` is recomputed from the children each frame.
+struct UIScrollView {
+    Vec2 scrollPosition{0.0f, 0.0f};
+    Vec2 contentSize{0.0f, 0.0f};
+    bool horizontal = false;
+    bool vertical = true;
+    f32 wheelSpeed = 40.0f;
+    bool dragWithMiddleMouse = true;
+    UIWidgetState state;
+};
+
+struct UIScrollbar {
+    bool horizontal = false;
+    f32 value = 0.0f; // 0..1
+    f32 size = 0.2f;  // handle fraction
+    Vec4 trackColor{0.10f, 0.11f, 0.13f, 0.8f};
+    Vec4 handleColor{0.35f, 0.38f, 0.44f, 1.0f};
+    Vec4 handleHoverColor{0.47f, 0.41f, 0.33f, 1.0f};
+    UIWidgetState state;
+};
+
+// Editable single/multi-line text box.
+struct UIInputField {
+    std::string text;
+    std::string placeholder = "Escribe aqui...";
+    std::string fontPath;
+    f32 fontSize = 16.0f;
+    Vec4 textColor{0.91f, 0.91f, 0.93f, 1.0f};
+    Vec4 placeholderColor{0.56f, 0.58f, 0.63f, 1.0f};
+    Vec4 backgroundColor{0.137f, 0.153f, 0.184f, 1.0f};
+    Vec4 borderColor{0.20f, 0.224f, 0.271f, 1.0f};
+    Vec4 caretColor{0.91f, 0.53f, 0.23f, 1.0f};
+    int characterLimit = 0; // 0 = unlimited
+    bool password = false;
+    bool multiline = false;
+    bool interactable = true;
+    // runtime
+    int caret = 0;
+    int selectionAnchor = 0; // other end of the selection; == caret when none
+    f32 caretBlink = 0.0f;   // seconds since the last edit, for the caret blink
+    UIWidgetState state;
+};
+
+struct UIDropdown {
+    std::vector<std::string> options{"Opcion 1", "Opcion 2", "Opcion 3"};
+    int selected = 0;
+    f32 itemHeight = 26.0f;
+    f32 fontSize = 16.0f;
+    Vec4 backgroundColor{0.137f, 0.153f, 0.184f, 1.0f};
+    Vec4 textColor{0.91f, 0.91f, 0.93f, 1.0f};
+    Vec4 highlightColor{0.91f, 0.53f, 0.23f, 0.85f};
+    bool interactable = true;
+    // runtime
+    bool open = false;
+    int hoveredItem = -1;
+    UIWidgetState state;
+};
+
+struct UITabBar {
+    std::vector<std::string> tabs{"Tab 1", "Tab 2", "Tab 3"};
+    int selected = 0;
+    f32 fontSize = 16.0f;
+    Vec4 backgroundColor{0.10f, 0.11f, 0.13f, 1.0f};
+    Vec4 selectedColor{0.91f, 0.53f, 0.23f, 1.0f};
+    Vec4 textColor{0.75f, 0.77f, 0.81f, 1.0f};
+    UIWidgetState state;
+};
+
+// Shows a tooltip while any interactive widget on the same entity is hovered.
+struct UITooltip {
+    std::string text = "Tooltip";
+    f32 fontSize = 14.0f;
+    Vec4 backgroundColor{0.14f, 0.15f, 0.18f, 0.98f};
+    Vec4 textColor{0.91f, 0.91f, 0.93f, 1.0f};
+    Vec2 padding{8.0f, 4.0f};
+};
+
+struct UIRadioGroup {
+    std::vector<std::string> options{"Opcion A", "Opcion B"};
+    int selected = 0;
+    bool horizontal = true;
+    f32 fontSize = 16.0f;
+    f32 optionSpacing = 24.0f;
+    Vec4 textColor{0.91f, 0.91f, 0.93f, 1.0f};
+    Vec4 markColor{0.91f, 0.53f, 0.23f, 1.0f};
+    bool interactable = true;
+    UIWidgetState state;
 };
 
 // Automatic child layout for UI containers (Godot-style). Children with a

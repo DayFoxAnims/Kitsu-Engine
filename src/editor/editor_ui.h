@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/log.h"
+#include "core/math.h"
 #include "core/project_settings.h"
 #include "core/engine_settings.h"
 #include "core/types.h"
@@ -10,6 +11,8 @@
 #include "editor/icon_cache.h"
 #include "platform/window.h"
 #include "runtime/build_settings.h"
+#include "scene/ui_input.h"
+#include "scene/ui_theme.h"
 
 #include <entt/entt.hpp>
 
@@ -56,12 +59,16 @@ struct EditorUI {
     bool createSpriteRequested = false;
     bool create2DCameraRequested = false;
     int createUILayoutRequested = -1; // LayoutGroupType, -1 = none
+    int createUIControlRequested = -1; // 0 button, 1 checkbox, 2 toggle, 3 slider, 4 progress
+    int createUIAdvancedRequested = -1; // 0 scrollview, 1 input, 2 dropdown, 3 tabs, 4 radio
     bool createLightDirRequested = false;
     bool createLightPointRequested = false;
     bool createLightSpotRequested = false;
     bool createEmptyRequested = false;
     bool createCanvasRequested = false;
     bool createUIPanelRequested = false;
+    bool createUIImageRequested = false;
+    bool createUILabelRequested = false;
 
     // Runtime / Project menu actions.
     RuntimeState runtimeState = RuntimeState::Edit;
@@ -87,6 +94,15 @@ struct EditorUI {
     int gameViewHeight = 1080;
     f32 gameViewportWidth = 0.0f;
     f32 gameViewportHeight = 0.0f;
+    // Projection used by the Game view renderer this frame (world-space UI
+    // hit testing inside the editor).
+    Mat4 gameViewProjection{1.0f};
+    // Lets the mouse drive the UI while the Game view is open.
+    bool playUI = false;
+    UIInteraction gameUIInteraction;
+    // Theme editor state (Canvas inspector).
+    UITheme themeEditor;
+    std::string themeEditorPath;
 
     // Pedir foco a una ventana dockeada (se consume en draw).
     const char* focusWindow = nullptr;

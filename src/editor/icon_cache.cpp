@@ -145,7 +145,8 @@ unsigned int icon_cache_get_file_icon(const IconCache& cache,
         if (unsigned int t = icon_cache_get(cache, "lang_c")) return t;
     } else if (ext == ".cpp" || ext == ".cc" || ext == ".cxx" || ext == ".hpp" || ext == ".hxx") {
         if (unsigned int t = icon_cache_get(cache, "lang_cpp")) return t;
-    } else if (ext == ".json" || ext == ".kproj" || ext == ".kscene") {
+    } else if (ext == ".json" || ext == ".kproj" || ext == ".kscene" ||
+               ext == ".ktheme") {
         if (unsigned int t = icon_cache_get(cache, "lang_json")) return t;
     } else if (ext == ".lua") {
         if (unsigned int t = icon_cache_get(cache, "lang_lua")) return t;

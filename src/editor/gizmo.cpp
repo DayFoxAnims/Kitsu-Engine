@@ -961,10 +961,87 @@ void ui_handles_from_corners(const Vec2 corners[4], Vec2 handles[8]) {
     handles[7] = corners[3];                       // top-left
 }
 
+// Projects a point given in the widget's parent space to screen space.
+bool ui_point_to_screen(const Mat4& viewProj,
+                        const Vec2& viewportMin,
+                        const Vec2& viewportSize,
+                        const UISpace& space,
+                        const Vec2& parentPoint,
+                        Vec2& out) {
+    const Vec3 world =
+        Vec3(space.canvasWorld * Vec4(parentPoint.x + space.parentOrigin.x,
+                                     parentPoint.y + space.parentOrigin.y,
+                                     0.0f, 1.0f));
+    return project_point(viewProj, world, viewportMin, viewportSize, out);
+}
+
+// Anchor box (lines) and pivot marker (cross) of the selected widget.
+void draw_ui_layout_guides(ImDrawList* drawList,
+                           const Mat4& viewProj,
+                           const Vec2& viewportMin,
+                           const Vec2& viewportSize,
+                           const UISpace& space,
+                           const RectTransform& rect,
+                           const UIRect& localRect) {
+    const Vec2 anchorMin(rect.anchorMin.x * space.parentSize.x,
+                         rect.anchorMin.y * space.parentSize.y);
+    const Vec2 anchorMax(rect.anchorMax.x * space.parentSize.x,
+                         rect.anchorMax.y * space.parentSize.y);
+
+    Vec2 corners[4];
+    const Vec2 anchorPoints[4] = {
+        {anchorMin.x, anchorMin.y},
+        {anchorMax.x, anchorMin.y},
+        {anchorMax.x, anchorMax.y},
+        {anchorMin.x, anchorMax.y},
+    };
+    bool anchorVisible = true;
+    for (int i = 0; i < 4; ++i) {
+        anchorVisible =
+            anchorVisible &&
+            ui_point_to_screen(viewProj, viewportMin, viewportSize, space,
+                               anchorPoints[i], corners[i]);
+    }
+    if (anchorVisible) {
+        const ImU32 anchorColor = IM_COL32(86, 178, 255, 210);
+        for (int i = 0; i < 4; ++i) {
+            drawList->AddLine(to_imgui(corners[i]),
+                              to_imgui(corners[(i + 1) % 4]), anchorColor,
+                              1.2f);
+        }
+        for (int i = 0; i < 4; ++i) {
+            drawList->AddCircleFilled(to_imgui(corners[i]), 2.4f, anchorColor);
+        }
+        if (anchorMin.x == anchorMax.x && anchorMin.y == anchorMax.y) {
+            const ImVec2 p = to_imgui(corners[0]);
+            drawList->AddLine(ImVec2(p.x - 5.0f, p.y),
+                              ImVec2(p.x + 5.0f, p.y), anchorColor, 1.2f);
+            drawList->AddLine(ImVec2(p.x, p.y - 5.0f),
+                              ImVec2(p.x, p.y + 5.0f), anchorColor, 1.2f);
+        }
+    }
+
+    const Vec2 pivotParent =
+        localRect.min +
+        Vec2(rect.pivot.x * localRect.size().x,
+             rect.pivot.y * localRect.size().y);
+    Vec2 pivotScreen;
+    if (ui_point_to_screen(viewProj, viewportMin, viewportSize, space,
+                           pivotParent, pivotScreen)) {
+        const ImU32 pivotColor = IM_COL32(255, 210, 90, 235);
+        const ImVec2 p = to_imgui(pivotScreen);
+        drawList->AddCircle(p, 5.0f, pivotColor, 0, 1.4f);
+        drawList->AddCircleFilled(p, 1.6f, pivotColor);
+        drawList->AddLine(ImVec2(p.x - 8.0f, p.y), ImVec2(p.x + 8.0f, p.y),
+                          pivotColor, 1.0f);
+        drawList->AddLine(ImVec2(p.x, p.y - 8.0f), ImVec2(p.x, p.y + 8.0f),
+                          pivotColor, 1.0f);
+    }
+}
+
 void draw_ui_2d_gizmo(ImDrawList* drawList,
                      const Vec2 handles[8],
-                     int hoverHandle) {
-    const ImU32 outline = hoverHandle == -2 ? IM_COL32(255, 214, 64, 240)
+                     int hoverHandle) {    const ImU32 outline = hoverHandle == -2 ? IM_COL32(255, 214, 64, 240)
                                            : IM_COL32(255, 152, 48, 220);
     drawList->AddLine(to_imgui(handles[4]), to_imgui(handles[5]), outline, 1.8f);
     drawList->AddLine(to_imgui(handles[5]), to_imgui(handles[6]), outline, 1.8f);
@@ -1185,6 +1262,8 @@ bool gizmo_draw_ui_2d(GizmoState& gizmo,
         }
     }
 
+    draw_ui_layout_guides(drawList, viewProj, viewportMin, viewportSize, space,
+                          *rect, localRect);
     draw_ui_2d_gizmo(drawList, handles,
                      gizmo.dragUI.active
                          ? (gizmo.dragUI.handle >= 0 ? gizmo.dragUI.handle : -2)
